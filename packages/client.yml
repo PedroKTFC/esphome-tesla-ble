@@ -62,7 +62,7 @@ tesla_ble_vehicle:
   id: tesla_ble_vehicle_id
   vin: $tesla_vin
   charger_switch: sw_charger
-  defrost_switch: sw_defrost_car
+  defrost_switch: sw_defrost_car # Deprecated: use Climate control (climate_car) instead
   cabin_overheat_protection: sel_cabin_overheat_protection
   cabin_overheat_limit: sel_cabin_overheat_limit
   seat_heater_front_left: sel_seat_heater_front_left
@@ -101,9 +101,10 @@ tesla_ble_vehicle:
   shift_state:
     id: "shift_state"
     name: "Shift state"
-  defrost_state:
+  defrost_state: # Deprecated: use Climate control (climate_car) instead
     id: "defrost_state"
     name: "Defrost state"
+    disabled_by_default: true
   charge_state:
     id: "charge_state"
     name: "Charge level"
@@ -153,9 +154,10 @@ tesla_ble_vehicle:
   last_update:
     id: "last_update"
     name: "Last update"
-  is_climate_on:
+  is_climate_on: # Deprecated: use Climate control (climate_car) instead
     id: "is_climate_on"
     name: "Climate"
+    disabled_by_default: true
   internal_temp:
     id: "internal_temp"
     name: "Interior"
@@ -199,7 +201,7 @@ tesla_ble_vehicle:
     id: "charge_rate"
     name: "Charge rate"
     disabled_by_default: true
-  driver_temp:
+  driver_temp: # Deprecated: use Climate control (climate_car) instead
     id: "driver_temp"
     name: "Climate temperature" # although it's the driver side temperature setting, use it for the overall climate setting
     disabled_by_default: true
@@ -402,8 +404,8 @@ switch:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_SENTRY_SWITCH, 1);
     turn_off_action:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_SENTRY_SWITCH, 0);
-  
-  - platform: template
+
+  - platform: template # Deprecated: use Climate control (climate_car) instead
     id: sw_climate
     name: "Climate"
     optimistic: true
@@ -415,6 +417,7 @@ switch:
         return false;
       }
     restore_mode: RESTORE_DEFAULT_OFF
+    disabled_by_default: true
     turn_on_action:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_HVAC_SWITCH, 1);
     turn_off_action:
@@ -457,12 +460,13 @@ switch:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_KEEP_ACCESSORY_SWITCH, 1);
     turn_off_action:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_KEEP_ACCESSORY_SWITCH, 0);
-  
-  - platform: template
+
+  - platform: template # Deprecated: use Climate control (climate_car) instead
     id: sw_defrost_car
     name: Defrost car
     optimistic: true
     icon: mdi:snowflake-melt
+    disabled_by_default: true
 #    lambda: |-
 #      if (id(defrost_state).state != "Off") {
 #        return true;
@@ -517,6 +521,12 @@ switch:
     ble_client_id: ble_tesla_id
     name: "BLE Connection"
     entity_category: diagnostic
+
+climate:
+  - platform: tesla_ble_vehicle
+    tesla_ble_vehicle_id: tesla_ble_vehicle_id
+    id: climate_car
+    name: "Climate control"
 
 lock:
   - platform: template
@@ -650,7 +660,7 @@ number:
         return id(max_soc).state;
       }
       else return (0);
-  - platform: template
+  - platform: template # Deprecated: use Climate control (climate_car) instead
     name: "Climate temperature"
     id: set_climate_temp
     icon: mdi:thermometer-lines
@@ -905,9 +915,11 @@ script:
     then:
       - if:
           condition:
-            lambda: 'return level != "Off" && level != "Unknown" && !id(is_climate_on).state;'
+            lambda: 'return level != "Off" && level != "Unknown" && id(climate_car).mode == climate::CLIMATE_MODE_OFF;'
           then:
-            - switch.turn_on: sw_climate
+            - climate.control:
+                id: climate_car
+                mode: HEAT_COOL
 
       - lambda: |-
           if (level == "Unknown") return;

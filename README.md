@@ -46,8 +46,8 @@ These are implemented as switches, covers, buttons or numbers. Where indicated, 
 - Turn on/off charger (switch)
 - Set charging amps (number)
 - Set charging limit (%).  Uses current sensor value (number)
-- Turn on/off climate. Uses current sensor value (switch)
-- Turn on/off defrost. Uses current sensor value (switch)
+- Turn on/off climate. Uses current sensor value (switch). Deprecated — replaced by Climate control. This is disabled by default.
+- Turn on/off defrost. Uses current sensor value (switch). Deprecated — replaced by Climate control. This is disabled by default.
 - Flash lights (button)
 - Open frunk. Open only (cover)
 - Lock/unlock the car (lock)
@@ -58,7 +58,7 @@ These are implemented as switches, covers, buttons or numbers. Where indicated, 
 - Unlock charge port (button)
 - Vent/close windows (cover)
 - Wake up vehicle (button)
-- Set climate temperature (number). Note this sets both the driver and passenger temperatures. This is disabled by default.
+- Set climate temperature (number). Note this sets both the driver and passenger temperatures. Deprecated — replaced by Climate control. This is disabled by default.
 - Media next track (button). This is disabled by default.
 - Media previous track (button). This is disabled by default.
 - Media play/plause (button). This is disabled by default.
@@ -67,6 +67,7 @@ These are implemented as switches, covers, buttons or numbers. Where indicated, 
 - Cabin overheat protection (selector). Options are `Off, On, Fan, Unknown` (Unknown cannot be selected, it's here purely to enable a status of `Unknown` - a limitation of ESPHome). Note this control also reflects the current status, there is no equivalent sensor. This is disabled by default.
 - Cabin overheat limit (selector) - does not work for all Tesla software versions, an error will be recorded in the log if so. Options are `Low, Medium, High, Unknown` (Unknown cannot be selected, it's here purely to enable a status of `Unknown` - a limitation of ESPHome). Note this control also reflects the current status, there is no equivalent sensor. This is disabled by default.
 - Seat heaters for front left, front right, rear left, rear center, and rear right (selectors). Options for front seats are `Off, Low, Medium, High, Auto, Unknown`; rear seats are `Off, Low, Medium, High, Unknown` (Unknown cannot be selected, it's here purely to enable a status of `Unknown` - a limitation of ESPHome). Note this control also reflects the current status, there is no equivalent sensor. Turning on any seat heater will automatically turn on climate first if it is currently off. This is disabled by default.
+- Climate control (climate). Provides combined HVAC on/off (`Off` / `Heat/Cool`), interior temperature reading, 0.5 °C target temperature control (sets both driver and passenger temperatures), and presets (`None`, `Keep`, `Dog`, `Camp`, `Defrost`). Reflects the current climate state reported by the vehicle.
 ### Vehicle Information Sensors
 
 There are two categories, those available even when asleep and those only when awake.
@@ -89,12 +90,12 @@ There are two categories, those available even when asleep and those only when a
   - Charge voltage (V)
   - Charger phases (1 or 3). Disabled by default.
   - Charging state (eg Stopped, Charging, Complete)
-  - Climate (on/off)
+  - Climate (on/off). Deprecated — replaced by Climate control. Disabled by default.
   - Battery heater (on/off)
   - Preconditioning (on/off)
-  - Climate temperature (°C). Note this is actually the driver's temperature setting.
+  - Climate temperature (°C). Note this is actually the driver's temperature setting. Deprecated — replaced by Climate control. Disabled by default.
   - Current limit setting (Amps)
-  - Defrost state (on/off)
+  - Defrost state (on/off). Deprecated — replaced by Climate control. Disabled by default.
   - Doors (locked/unlocked)
   - Exterior temperature (°C)
   - Frunk (open/closed)
