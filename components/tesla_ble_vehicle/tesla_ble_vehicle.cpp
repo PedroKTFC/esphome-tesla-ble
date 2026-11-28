@@ -1962,9 +1962,9 @@ namespace esphome
             // Absent means off: otherwise a sensor would stay on after the car stops reporting the flag
             // *** CHECK THIS IS VALID AND CAR DOESN'T ALWAYS INCLUDE STATE IN CLIMATE RESPONSES ***
             publishSensor (BinarySensorId::IsBatteryHeaterOn,
-                           climate_state_.which_optional_battery_heater ? climate_state_.optional_battery_heater.battery_heater : false);
+                           climate_state.which_optional_battery_heater ? climate_state_.optional_battery_heater.battery_heater : false);
             publishSensor (BinarySensorId::IsPreconditioning,
-                           climate_state_.which_optional_is_preconditioning ? climate_state_.optional_is_preconditioning.is_preconditioning : false);
+                           climate_state.which_optional_is_preconditioning ? climate_state_.optional_is_preconditioning.is_preconditioning : false);
             publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
           }
           else if (carserver_response.response_msg.vehicleData.has_closures_state)
