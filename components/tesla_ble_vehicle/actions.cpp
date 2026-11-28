@@ -64,6 +64,7 @@ int TeslaBLEVehicle::actions_buildCarServerGetVehicleDataMessage (
 	case CarServer_GetVehicleData_getPreconditioningScheduleState_tag:
 		vehicle_action_msg_.getVehicleData.getPreconditioningScheduleState     = CarServer_GetPreconditioningScheduleState_init_default;
 		vehicle_action_msg_.getVehicleData.has_getPreconditioningScheduleState = true;
+		break;
 	case CarServer_GetVehicleData_getSoftwareUpdateState_tag:
 		vehicle_action_msg_.getVehicleData.getSoftwareUpdateState     = CarServer_GetSoftwareUpdateState_init_default;
 		vehicle_action_msg_.getVehicleData.has_getSoftwareUpdateState = true;
