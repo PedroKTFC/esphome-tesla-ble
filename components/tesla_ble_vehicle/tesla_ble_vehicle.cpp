@@ -435,10 +435,10 @@ namespace esphome
             case GetOnSet::GetClosureState:
               sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_CLOSURES_STATE, 0);
               break;
+#ifdef BUILD_SCHEDULES
             case GetOnSet::GetChargeScheduleState:
               sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_CHARGE_SCHEDULE_STATE, 0);
               break;
-#ifdef BUILD_SCHEDULES
             case GetOnSet::GetPreconditionScheduleState:
               sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_PRECONDITION_SCHEDULE_STATE, 0);
               break;
