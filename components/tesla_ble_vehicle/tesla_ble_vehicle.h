@@ -68,12 +68,14 @@ namespace esphome
             DEL_CHARGING_SCHEDULE,
             SET_CABIN_OVERHEAT_PROTECTION,
             SET_CABIN_OVERHEAT_LIMIT,
+#ifdef BUILD_SCHEDULES
             ADD_CHARGE_SCHEDULE,
             GET_PRECONDITION_SCHEDULE_STATE,
             ADD_PRECONDITION_SCHEDULE,
             DEL_PRECONDITION_SCHEDULE,
             SET_SCHEDULED_DEPARTURE,
             SET_SCHEDULED_CHARGING,
+#endif // BUILD_SCHEDULES
             SET_SEAT_HEATER,
             SET_AUTO_SEAT_CLIMATE,
             GET_SOFTWARE_UPDATE_STATE,
@@ -97,8 +99,10 @@ namespace esphome
             GetDriveState,
             GetLocationState,
             GetClosureState,
+#ifdef BUILD_SCHEDULES
             GetChargeScheduleState,
             GetPreconditionScheduleState,
+#endif // BUILD_SCHEDULES
             Invalid // Eg a data read, sensor not yet implemented, etc
         };
 
@@ -116,8 +120,7 @@ namespace esphome
             GetOnSet getOnSet;
             int numberUpdatesBetweenGets; // Only used for GetVehicleDataMessage
         };
-        static constexpr std::array<ActionMessageDetail, 38> ACTION_SPECIFICS // Don't forget to increase the size when adding a row
-        {{
+        static constexpr std::array<ActionMessageDetail, static_cast<size_t>(BLE_CarServer_VehicleAction::_COUNT)> ACTION_SPECIFICS        {{
             {BLE_CarServer_VehicleAction::DO_NOTHING,                       "",                          AllowedMsg::Empty,                 0,                                                              GetOnSet::Invalid,                0},
             {BLE_CarServer_VehicleAction::GET_CHARGE_STATE,                 "getChargeState",            AllowedMsg::GetVehicleDataMessage, CarServer_GetVehicleData_getChargeState_tag,                    GetOnSet::Invalid,                1},
             {BLE_CarServer_VehicleAction::GET_CLIMATE_STATE,                "getClimateState",           AllowedMsg::GetVehicleDataMessage, CarServer_GetVehicleData_getClimateState_tag,                   GetOnSet::Invalid,                5},
@@ -147,17 +150,19 @@ namespace esphome
             {BLE_CarServer_VehicleAction::DEL_CHARGING_SCHEDULE,            "delChargingSchedule",       AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_removeChargeScheduleAction_tag,         GetOnSet::GetChargeScheduleState, 0},
             {BLE_CarServer_VehicleAction::SET_CABIN_OVERHEAT_PROTECTION,    "setCabinOverheatProtection",AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_setCabinOverheatProtectionAction_tag,   GetOnSet::GetClimateState,        0},
             {BLE_CarServer_VehicleAction::SET_CABIN_OVERHEAT_LIMIT,         "setCabinOverheatLimit",     AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_setCopTempAction_tag,                   GetOnSet::GetClimateState,        0},
+#ifdef BUILD_SCHEDULES
             {BLE_CarServer_VehicleAction::ADD_CHARGE_SCHEDULE,              "addChargeSchedule",         AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_addChargeScheduleAction_tag,            GetOnSet::GetChargeScheduleState, 0},
             {BLE_CarServer_VehicleAction::GET_PRECONDITION_SCHEDULE_STATE,  "getPreconditionScheduleState",AllowedMsg::GetVehicleDataMessage,CarServer_GetVehicleData_getPreconditioningScheduleState_tag, GetOnSet::Invalid,                0},
             {BLE_CarServer_VehicleAction::ADD_PRECONDITION_SCHEDULE,        "addPreconditionSchedule",   AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_addPreconditionScheduleAction_tag,      GetOnSet::GetPreconditionScheduleState, 0},
             {BLE_CarServer_VehicleAction::DEL_PRECONDITION_SCHEDULE,        "delPreconditionSchedule",   AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_removePreconditionScheduleAction_tag,   GetOnSet::GetPreconditionScheduleState, 0},
             {BLE_CarServer_VehicleAction::SET_SCHEDULED_DEPARTURE,          "setScheduledDeparture",     AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_scheduledDepartureAction_tag,           GetOnSet::GetChargeState,         0},
             {BLE_CarServer_VehicleAction::SET_SCHEDULED_CHARGING,           "setScheduledCharging",      AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_scheduledChargingAction_tag,            GetOnSet::GetChargeState,         0},
+#endif // BUILD_SCHEDULES
             {BLE_CarServer_VehicleAction::SET_SEAT_HEATER,                  "setSeatHeater",             AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_hvacSeatHeaterActions_tag,              GetOnSet::GetClimateState,        0},
             {BLE_CarServer_VehicleAction::SET_AUTO_SEAT_CLIMATE,            "setAutoSeatClimate",        AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_autoSeatClimateAction_tag,              GetOnSet::GetClimateState,        0},
             {BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE,        "getSoftwareUpdateState",    AllowedMsg::GetVehicleDataMessage, CarServer_GetVehicleData_getSoftwareUpdateState_tag,           GetOnSet::Invalid,               13},
         }};
-        static_assert(ACTION_SPECIFICS.size() == static_cast<std::size_t>(BLE_CarServer_VehicleAction::_COUNT), "ACTION_SPECIFICS out of sync with enum");
+        static_assert(ACTION_SPECIFICS.size() == static_cast<std::size_t>(BLE_CarServer_VehicleAction::_COUNT), "ACTION_SPECIFICS size does not match BLE_CarServer_VehicleAction");
         static const char *const TAG = "tesla_ble_vehicle";
         static const char *nvs_key_infotainment = "tk_infotainment";
         static const char *nvs_key_vcsec = "tk_vcsec";
@@ -255,8 +260,10 @@ namespace esphome
             IsBootOpen,
             IsFrunkOpen,
             IsClimateOn,
+#ifdef BUILD_SCHEDULES
             IsBatteryHeaterOn,
             IsPreconditioning,
+#endif // BUILD_SCHEDULES
             WindowsState,
             SoftwareUpdateAvailable,
             Count
@@ -377,6 +384,7 @@ namespace esphome
             int sendSessionInfoRequest(UniversalMessage_Domain domain);
             int sendVCSECInformationRequest(void);
             void enqueueVCSECInformationRequest(bool force = false);
+#ifdef BUILD_SCHEDULES
             int actions_setChargeSchedule (
                                            std::string id,
                                            std::string name,
@@ -410,6 +418,7 @@ namespace esphome
             int actions_deleteSchedule (BLE_CarServer_VehicleAction action, std::string id);
             int actions_startPreconditioning (float temperature);
             int actions_queueBuiltAction (BLE_CarServer_VehicleAction action, std::function<void(CarServer_VehicleAction&)> fill);
+#endif // BUILD_SCHEDULES
             int actions_buildCarServerGetVehicleDataMessage(pb_byte_t *output_buffer, size_t *output_length, int which_get);
             int actions_buildCarServerVehicleActionMessage (int32_t parameter, pb_byte_t *output_buffer, size_t *output_length, int which_tag, uint64_t long_param = 0);
 
@@ -605,6 +614,7 @@ namespace esphome
                 }
                 return "Charge port latch state look up error";
             }
+#ifdef BUILD_SCHEDULES
             std::string days_to_string (int32_t days)
             {
                 static const char *const names[] = {"Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"};
@@ -633,14 +643,14 @@ namespace esphome
                 std::string out;
                 for (; *s; s++)
                 {
-                    if (*s == '"' || *s == '\\')
+                    if ((*s == '"') || (*s == '\\'))
                         out += '\\';
                     if (static_cast<unsigned char>(*s) >= 0x20)
                         out += *s;
                 }
                 return out;
             }
-
+#endif // BUILD_SCHEDULES
         protected:
             std::queue<BLERXChunk> ble_read_queue_;
             std::queue<BLEResponse> response_queue_;
