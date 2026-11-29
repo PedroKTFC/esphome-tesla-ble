@@ -152,12 +152,6 @@ tesla_ble_vehicle:
   is_climate_on:
     id: "is_climate_on"
     name: "Climate"
-  is_battery_heater_on:
-    id: "is_battery_heater_on"
-    name: "Battery heater"
-  is_preconditioning:
-    id: "is_preconditioning"
-    name: "Preconditioning"
   internal_temp:
     id: "internal_temp"
     name: "Interior"
@@ -293,22 +287,6 @@ button:
     icon: mdi:skip-previous
     on_press:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::MEDIA_PREVIOUS_TRACK, 0);
-    disabled_by_default: true
-
-  - platform: template
-    id: btn_get_charge_schedule_state
-    name: Get charge schedules
-    icon: mdi:download-multiple
-    on_press:
-      - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::GET_CHARGE_SCHEDULE_STATE, 0);
-    disabled_by_default: true
-
-  - platform: template
-    id: btn_get_precondition_schedule_state
-    name: Get precondition schedules
-    icon: mdi:download-multiple
-    on_press:
-      - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::GET_PRECONDITION_SCHEDULE_STATE, 0);
     disabled_by_default: true
 
   - platform: template
@@ -748,26 +726,6 @@ number:
       - lambda: |-
           id(tesla_ble_vehicle_id)->ble_disconnected_min_time_ = x * 1000;
 
-text:
-  - platform: template
-    name: "Delete a charging schedule"
-    id: del_charging_schedule
-    icon: mdi:delete-clock
-    mode: text
-    update_interval: 2s
-    set_action:
-      - lambda: id(tesla_ble_vehicle_id)->actions_deleteSchedule (tesla_ble_vehicle::BLE_CarServer_VehicleAction::DEL_CHARGING_SCHEDULE, x);
-    disabled_by_default: true
-  - platform: template
-    name: "Delete a precondition schedule"
-    id: del_precondition_schedule
-    icon: mdi:delete-clock
-    mode: text
-    update_interval: 2s
-    set_action:
-      - lambda: id(tesla_ble_vehicle_id)->actions_deleteSchedule (tesla_ble_vehicle::BLE_CarServer_VehicleAction::DEL_PRECONDITION_SCHEDULE, x);
-    disabled_by_default: true
-
 select:
   - platform: template
     name: "Cabin overheat protection"
@@ -909,117 +867,6 @@ select:
           level: !lambda 'return x;'
     disabled_by_default: true
 
-api:
-  actions:
-    - action: set_charge_schedule
-      variables:
-        name: string
-        days_of_week: int
-        start_enabled: bool
-        start_time: int
-        end_enabled: bool
-        end_time: int
-        one_time: bool
-        enabled: bool
-        latitude: float
-        longitude: float
-      then:
-        - lambda: |-
-            id(tesla_ble_vehicle_id)->actions_setChargeSchedule (
-              "",   // always a new schedule
-              name,
-              days_of_week,
-              start_enabled,
-              start_time,
-              end_enabled,
-              end_time,
-              one_time,
-              enabled,
-              latitude,
-              longitude
-            );
-    - action: edit_charge_schedule   # as set_charge_schedule, plus schedule_id
-      variables:
-        schedule_id: string   # Empty creates a new schedule, an existing schedule's ID replaces (edits) it
-        name: string
-        days_of_week: int
-        start_enabled: bool
-        start_time: int
-        end_enabled: bool
-        end_time: int
-        one_time: bool
-        enabled: bool
-        latitude: float
-        longitude: float
-      then:
-        - lambda: |-
-            id(tesla_ble_vehicle_id)->actions_setChargeSchedule (
-              schedule_id,
-              name,
-              days_of_week,
-              start_enabled,
-              start_time,
-              end_enabled,
-              end_time,
-              one_time,
-              enabled,
-              latitude,
-              longitude
-            );
-    - action: set_precondition_schedule
-      variables:
-        schedule_id: string   # Empty creates a new schedule, an existing schedule's ID replaces (edits) it
-        name: string
-        days_of_week: int
-        precondition_time: int   # minutes after midnight
-        one_time: bool
-        enabled: bool
-        latitude: float
-        longitude: float
-      then:
-        - lambda: |-
-            id(tesla_ble_vehicle_id)->actions_setPreconditionSchedule (
-              schedule_id, name, days_of_week, precondition_time, one_time, enabled, latitude, longitude);
-    - action: delete_charge_schedule
-      variables:
-        schedule_id: string
-      then:
-        - lambda: id(tesla_ble_vehicle_id)->actions_deleteSchedule (tesla_ble_vehicle::BLE_CarServer_VehicleAction::DEL_CHARGING_SCHEDULE, schedule_id);
-    - action: delete_precondition_schedule
-      variables:
-        schedule_id: string
-      then:
-        - lambda: id(tesla_ble_vehicle_id)->actions_deleteSchedule (tesla_ble_vehicle::BLE_CarServer_VehicleAction::DEL_PRECONDITION_SCHEDULE, schedule_id);
-    - action: get_charge_schedules
-      then:
-        - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::GET_CHARGE_SCHEDULE_STATE, 0);
-    - action: get_precondition_schedules
-      then:
-        - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::GET_PRECONDITION_SCHEDULE_STATE, 0);
-    - action: set_scheduled_departure
-      variables:
-        enabled: bool                # false clears the scheduled departure (other fields ignored)
-        departure_time: int          # minutes after midnight
-        preconditioning_policy: int  # 0 = off, 1 = all week, 2 = weekdays only
-        off_peak_policy: int         # 0 = off, 1 = all week, 2 = weekdays only
-        off_peak_end_time: int       # minutes after midnight
-      then:
-        - lambda: |-
-            id(tesla_ble_vehicle_id)->actions_setScheduledDeparture (
-              enabled, departure_time, preconditioning_policy, off_peak_policy, off_peak_end_time);
-    - action: set_scheduled_charging
-      variables:
-        start_time: int   # minutes after midnight, negative disables scheduled charging
-      then:
-        - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_SCHEDULED_CHARGING, start_time);
-    - action: start_preconditioning
-      variables:
-        temperature: float   # cabin temperature in C (15-28), 0 keeps the current setting
-      then:
-        - lambda: id(tesla_ble_vehicle_id)->actions_startPreconditioning (temperature);
-    - action: stop_preconditioning
-      then:
-        - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_HVAC_SWITCH, 0);
 script:
 # Reduce repetition in seat heater configuration
   - id: set_seat_heater
