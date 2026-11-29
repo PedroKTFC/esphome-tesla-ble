@@ -438,9 +438,11 @@ namespace esphome
             case GetOnSet::GetChargeScheduleState:
               sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_CHARGE_SCHEDULE_STATE, 0);
               break;
+#ifdef BUILD_SCHEDULES
             case GetOnSet::GetPreconditionScheduleState:
               sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_PRECONDITION_SCHEDULE_STATE, 0);
               break;
+#endif // BUILD_SCHEDULES
             default:
               break; // do nothing
           }
@@ -1959,6 +1961,7 @@ namespace esphome
             // Rear right
             publish_which_sensor (climate_state.which_optional_seat_heater_rear_right, seat_heater_rear_right_select_,
                                   [&]() {return lookup_seat_heater_level (climate_state.optional_seat_heater_rear_right.seat_heater_rear_right);}, "rear right seat heater");
+#ifdef BUILD_SCHEDULES
             // Absent means off: otherwise a sensor would stay on after the car stops reporting the flag
             // *** CHECK THIS IS VALID AND CAR DOESN'T ALWAYS INCLUDE STATE IN CLIMATE RESPONSES ***
             publishSensor (BinarySensorId::IsBatteryHeaterOn,
@@ -1966,6 +1969,7 @@ namespace esphome
             publishSensor (BinarySensorId::IsPreconditioning,
                            climate_state.which_optional_is_preconditioning ? climate_state.optional_is_preconditioning.is_preconditioning : false);
             publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
+#endif // BUILD_SCHEDULES
           }
           else if (carserver_response.response_msg.vehicleData.has_closures_state)
           {
@@ -2047,6 +2051,7 @@ namespace esphome
             publishSensor (NumericSensorId::SoftwareUpdateInstallProgress, ((update_available && software_update.which_optional_install_perc) ? software_update.optional_install_perc.install_perc : NAN));
             publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
           }
+#ifdef BUILD_SCHEDULES
           else if (carserver_response.response_msg.vehicleData.has_charge_schedule_state)
           {
             auto& charge_schedule_state_ = carserver_response.response_msg.vehicleData.charge_schedule_state;
@@ -2139,6 +2144,7 @@ namespace esphome
             ESP_LOGW (TAG, "Precondition schedules received but the TeslaBLE library in use cannot decode them, see docs/charging_schedules.md");
 #endif
           }
+#endif // BUILD_SCHEDULES
           break;
         case 0: // No data in the response but presumably otherwise ok (controls) 
           break;
