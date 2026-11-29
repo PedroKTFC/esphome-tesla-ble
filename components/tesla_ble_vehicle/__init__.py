@@ -1,7 +1,8 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
+from esphome.core import CORE
 from esphome.components import ble_client, binary_sensor, text_sensor, sensor, switch, select
-from esphome.const import CONF_ID, STATE_CLASS_MEASUREMENT
+from esphome.const import CONF_ID, STATE_CLASS_MEASUREMENT, CONF_ESPHOME, CONF_BUILD_FLAGS
 from enum import Enum, auto
 from dataclasses import dataclass
 from typing import Dict, Any
@@ -158,6 +159,15 @@ SENSOR_TYPES_INFO = {
     },
 }
 
+PRECONDITIONING_SENSOR_KEYS = { # Sensors specific to preconditioning to only be used if schedules package included
+    "is_battery_heater_on",
+    "is_preconditioning",
+}
+
+def _has_flag(flag_name: str) -> bool:
+    flags = CORE.config.get(CONF_ESPHOME, {}).get(CONF_BUILD_FLAGS, [])
+    return any(f == f"-D{flag_name}" or f.startswith(f"-D{flag_name}=") for f in flags)
+
 schema_dict = {
     cv.GenerateID(CONF_ID): cv.declare_id(TeslaBLEVehicle),
     cv.Required(CONF_VIN): cv.string,
@@ -241,8 +251,11 @@ async def to_code(config):
         cg.add(var.set_seat_heater_rear_right_select(sel))
         
     # 🔁 Auto-register all sensors
+    build_schedules = _has_flag("BUILD_SCHEDULES")
     for key, spec in SENSORS.items():
         if key not in config:
+            continue
+        if (key in PRECONDITIONING_SENSOR_KEYS) and (not build_schedules): # Skip preconditioning sensors if schedules package not included
             continue
         info = SENSOR_TYPES_INFO[spec.type]
         sensor_obj = await info["creator"](config[key])
