@@ -57,6 +57,7 @@ int TeslaBLEVehicle::actions_buildCarServerGetVehicleDataMessage (
 		vehicle_action_msg_.getVehicleData.getTirePressureState     = CarServer_GetTirePressureState_init_default;
 		vehicle_action_msg_.getVehicleData.has_getTirePressureState = true;
 		break;
+#ifdef BUILD_SCHEDULES
 	case CarServer_GetVehicleData_getChargeScheduleState_tag:
 		vehicle_action_msg_.getVehicleData.getChargeScheduleState     = CarServer_GetChargeScheduleState_init_default;
 		vehicle_action_msg_.getVehicleData.has_getChargeScheduleState = true;
@@ -65,6 +66,7 @@ int TeslaBLEVehicle::actions_buildCarServerGetVehicleDataMessage (
 		vehicle_action_msg_.getVehicleData.getPreconditioningScheduleState     = CarServer_GetPreconditioningScheduleState_init_default;
 		vehicle_action_msg_.getVehicleData.has_getPreconditioningScheduleState = true;
 		break;
+#endif // BUILD_SCHEDULES
 	case CarServer_GetVehicleData_getSoftwareUpdateState_tag:
 		vehicle_action_msg_.getVehicleData.getSoftwareUpdateState     = CarServer_GetSoftwareUpdateState_init_default;
 		vehicle_action_msg_.getVehicleData.has_getSoftwareUpdateState = true;
@@ -82,8 +84,6 @@ int TeslaBLEVehicle::actions_buildCarServerGetVehicleDataMessage (
 	}
 	return TeslaBLE::TeslaBLE_Status_E_OK;
 }
-
-
 int TeslaBLEVehicle::actions_buildCarServerVehicleActionMessage (
 	int32_t set_value,
 	pb_byte_t *output_buffer,
@@ -112,13 +112,13 @@ int TeslaBLEVehicle::actions_buildCarServerVehicleActionMessage (
 		vehicle_action_msg_.chargingStartStopAction = CarServer_ChargingStartStopAction_init_default;
 		if (set_value == 1)
 		{
-		vehicle_action_msg_.chargingStartStopAction.which_charging_action = CarServer_ChargingStartStopAction_start_tag;
-		vehicle_action_msg_.chargingStartStopAction.charging_action.start = CarServer_Void_init_default;
+			vehicle_action_msg_.chargingStartStopAction.which_charging_action = CarServer_ChargingStartStopAction_start_tag;
+			vehicle_action_msg_.chargingStartStopAction.charging_action.start = CarServer_Void_init_default;
 		}
 		else
 		{
-		vehicle_action_msg_.chargingStartStopAction.which_charging_action = CarServer_ChargingStartStopAction_stop_tag;
-		vehicle_action_msg_.chargingStartStopAction.charging_action.stop  = CarServer_Void_init_default;
+			vehicle_action_msg_.chargingStartStopAction.which_charging_action = CarServer_ChargingStartStopAction_stop_tag;
+			vehicle_action_msg_.chargingStartStopAction.charging_action.stop  = CarServer_Void_init_default;
 		}
 		break;
 	case CarServer_VehicleAction_vehicleControlSetSentryModeAction_tag:
@@ -153,13 +153,13 @@ int TeslaBLEVehicle::actions_buildCarServerVehicleActionMessage (
 		vehicle_action_msg_.vehicleControlWindowAction = CarServer_VehicleControlWindowAction_init_default;
 		if (set_value == 1)
 		{
-		vehicle_action_msg_.vehicleControlWindowAction.which_action = CarServer_VehicleControlWindowAction_vent_tag;
-		vehicle_action_msg_.vehicleControlWindowAction.action.vent  = CarServer_Void_init_default;
+			vehicle_action_msg_.vehicleControlWindowAction.which_action = CarServer_VehicleControlWindowAction_vent_tag;
+			vehicle_action_msg_.vehicleControlWindowAction.action.vent  = CarServer_Void_init_default;
 		}
 		else
 		{
-		vehicle_action_msg_.vehicleControlWindowAction.which_action = CarServer_VehicleControlWindowAction_close_tag;
-		vehicle_action_msg_.vehicleControlWindowAction.action.close = CarServer_Void_init_default;
+			vehicle_action_msg_.vehicleControlWindowAction.which_action = CarServer_VehicleControlWindowAction_close_tag;
+			vehicle_action_msg_.vehicleControlWindowAction.action.close = CarServer_Void_init_default;
 		}
 		break;
 	case CarServer_VehicleAction_hvacSetPreconditioningMaxAction_tag:
@@ -195,6 +195,7 @@ int TeslaBLEVehicle::actions_buildCarServerVehicleActionMessage (
 		vehicle_action_msg_.removeChargeScheduleAction    = CarServer_RemoveChargeScheduleAction_init_default;
 		vehicle_action_msg_.removeChargeScheduleAction.id = long_param;
 		break;
+#ifdef BUILD_SCHEDULES
 	case CarServer_VehicleAction_removePreconditionScheduleAction_tag:
 		vehicle_action_msg_.removePreconditionScheduleAction    = CarServer_RemovePreconditionScheduleAction_init_default;
 		vehicle_action_msg_.removePreconditionScheduleAction.id = long_param;
@@ -205,6 +206,7 @@ int TeslaBLEVehicle::actions_buildCarServerVehicleActionMessage (
 		vehicle_action_msg_.scheduledChargingAction.enabled       = (set_value >= 0);
 		vehicle_action_msg_.scheduledChargingAction.charging_time = (set_value >= 0) ? set_value : 0;
 		break;
+#endif // BUILD_SCHEDULES
 	case CarServer_VehicleAction_setCabinOverheatProtectionAction_tag :
 		vehicle_action_msg_.setCabinOverheatProtectionAction    = CarServer_SetCabinOverheatProtectionAction_init_default;
 		switch (set_value)
@@ -324,6 +326,7 @@ int TeslaBLEVehicle::actions_buildCarServerVehicleActionMessage (
 	}
 	return TeslaBLE::TeslaBLE_Status_E_OK;
 }
+#ifdef BUILD_SCHEDULES
 int TeslaBLEVehicle::actions_queueBuiltAction (BLE_CarServer_VehicleAction action, std::function<void(CarServer_VehicleAction&)> fill)
 /*
 *   Queues a vehicle action whose message is too complex for actions_buildCarServerVehicleActionMessage (eg schedules). fill() sets
@@ -338,7 +341,6 @@ int TeslaBLEVehicle::actions_queueBuiltAction (BLE_CarServer_VehicleAction actio
 		actions_action_message_.action_msg.vehicleAction                          = CarServer_VehicleAction_init_default;
 		actions_action_message_.action_msg.vehicleAction.which_vehicle_action_msg = get_action_detail(action).actionTag;
 		fill (actions_action_message_.action_msg.vehicleAction);
-
 		size_t message_length = 0;
 		int status = tesla_ble_client_->buildCarServerActionPayload (&actions_action_message_, static_message_buffer_, &message_length);
 		if (status != TeslaBLE::TeslaBLE_Status_E_OK)
@@ -362,7 +364,6 @@ int TeslaBLEVehicle::actions_queueBuiltAction (BLE_CarServer_VehicleAction actio
 	placeAtFrontOfQueue (UniversalMessage_Domain_DOMAIN_INFOTAINMENT, execute_cmd, action_str, action);
 	return TeslaBLE::TeslaBLE_Status_E_OK;
 }
-
 static bool schedule_values_valid (int days_of_week, int time1, int time2, float latitude, float longitude)
 {
 	return (days_of_week > 0)    and (days_of_week <= 127) and
@@ -371,7 +372,6 @@ static bool schedule_values_valid (int days_of_week, int time1, int time2, float
 	       (latitude >= -90.0)   and (latitude <= 90.0)    and
 	       (longitude >= -180.0) and (longitude <= 180.0);
 }
-
 static uint64_t new_schedule_id (uint64_t requested_id)
 /*
 *   Tesla uses the creation time (epoch seconds) as the schedule ID. Sending an existing ID replaces (edits) that schedule.
@@ -386,7 +386,6 @@ static uint64_t new_schedule_id (uint64_t requested_id)
 	}
 	return now;
 }
-
 int TeslaBLEVehicle::actions_setChargeSchedule (
 	std::string id,
 	std::string name,
@@ -414,7 +413,7 @@ int TeslaBLEVehicle::actions_setChargeSchedule (
 		return TeslaBLE::TeslaBLE_Status_E_ERROR_INTERNAL;
 	}
 	uint64_t requested_id = parse_schedule_id (id);
-	if (!id.empty() and requested_id == 0)
+	if (!id.empty() and (requested_id == 0))
 	{
 		ESP_LOGE (TAG, "Set charge schedule command rejected, invalid schedule ID '%s'", id.c_str());
 		return TeslaBLE::TeslaBLE_Status_E_ERROR_INTERNAL;
@@ -441,7 +440,6 @@ int TeslaBLEVehicle::actions_setChargeSchedule (
 			schedule.longitude     = longitude;
 		});
 }
-
 int TeslaBLEVehicle::actions_setPreconditionSchedule (
 	std::string id,
 	std::string name,
@@ -466,7 +464,7 @@ int TeslaBLEVehicle::actions_setPreconditionSchedule (
 		return TeslaBLE::TeslaBLE_Status_E_ERROR_INTERNAL;
 	}
 	uint64_t requested_id = parse_schedule_id (id);
-	if (!id.empty() and requested_id == 0)
+	if (!id.empty() and (requested_id == 0))
 	{
 		ESP_LOGE (TAG, "Set precondition schedule command rejected, invalid schedule ID '%s'", id.c_str());
 		return TeslaBLE::TeslaBLE_Status_E_ERROR_INTERNAL;
@@ -491,7 +489,6 @@ int TeslaBLEVehicle::actions_setPreconditionSchedule (
 			schedule.longitude         = longitude;
 		});
 }
-
 int TeslaBLEVehicle::actions_deleteSchedule (BLE_CarServer_VehicleAction action, std::string id)
 {
 	uint64_t schedule_id = parse_schedule_id (id);
@@ -502,7 +499,6 @@ int TeslaBLEVehicle::actions_deleteSchedule (BLE_CarServer_VehicleAction action,
 	}
 	return sendCarServerVehicleActionMessage (action, 0, schedule_id);
 }
-
 int TeslaBLEVehicle::actions_setScheduledDeparture (
 	bool enabled,
 	int departure_time,
@@ -543,7 +539,6 @@ int TeslaBLEVehicle::actions_setScheduledDeparture (
 			}
 		});
 }
-
 int TeslaBLEVehicle::actions_startPreconditioning (float temperature)
 /*
 *   Starts the climate (preconditioning) now, optionally setting the cabin temperature first (temperature <= 0 leaves it unchanged).
@@ -569,6 +564,6 @@ int TeslaBLEVehicle::actions_startPreconditioning (float temperature)
 	}
 	return 0;
 }
-
+#endif // BUILD_SCHEDULES
 } // esphome
 } // tesla_ble_vehicle
