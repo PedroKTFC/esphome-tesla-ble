@@ -1,5 +1,5 @@
 ## Charging schedules
-This project allows you to **view**, **add**, **edit** and **delete** Tesla charging schedules. Preconditioning (departure) schedules work the same way, see [preconditioning.md](./preconditioning.md). Unlike the other sensors and controls, charging schedules are handled differently and require some familiarity with Home Assistant (HA). Since many users will not need this functionality, it is documented separately.
+When the schedules.yml package is included in the build, this project allows you to **view**, **add**, **edit** and **delete** Tesla charging schedules. Preconditioning (departure) schedules work the same way, see [preconditioning.md](./preconditioning.md). Unlike the other sensors and controls, charging schedules are handled differently and require some familiarity with Home Assistant (HA). Since many users will not need this functionality, it is documented separately.
 
 > [!TIP]
 > For a ready-made setup (sensors, scripts, a schedule editor and a dashboard for both charging and preconditioning schedules) use the Home Assistant package in [ha/](./ha/), described in [preconditioning.md](./preconditioning.md#home-assistant-package-and-dashboard). The rest of this page explains the underlying events and actions.
@@ -7,15 +7,14 @@ This project allows you to **view**, **add**, **edit** and **delete** Tesla char
 ### Key features
 
 - Charging schedules are returned to Home Assistant as an **event**, rather than a sensor. This is because a single schedule list can exceed the 255-character limit of an ESPHome text sensor. The event data can then be captured into a Home Assistant entity (this guide demonstrates capturing it in a number sensor).
-- Charging schedules are retrieved **on demand** by pressing the **Get charge schedules button**. Note the car must be awake.
-- Charging schedules can be added or edited one at a time. A build-time option **allow_setting_schedules** enables/disables them.
-- Individual charging schedules can be deleted by specifying the schedule's **ID** using the **Delete a charging schedule** control.
-- All charging schedule controls are **disabled by default**.
+- Charging schedules are retrieved **on demand** through the **get_charge_schedules** action. Note the car must be awake.
+- Charging schedules can be added or edited one at a time through the **set_charge_schedule** action.
+- Individual charging schedules can be deleted by specifying the schedule's **ID** using the **delete_charge_schedule** action.
 
 Thanks to [iancg](https://github.com/iancg) for suggesting the use of templating to extract event data into a sensor's attributes and for the markdown cardapproach  to display the schedules, which I've shamelessly plagiarised!
 
 ### Reading charging schedules
-To read the charging schedules the car must be awake. The charging schedules stored in the car are retrieved in a single request and returned to HA as JSON via the **esphome.tesla_schedules_updated** event. The event is fired on demand by "pressing" the **Get charge schedules** button (disabled by default). The event includes the following data fields:
+To read the charging schedules the car must be awake. The charging schedules stored in the car are retrieved in a single request and returned to HA as JSON via the **esphome.tesla_schedules_updated** event. The event is fired on demand by invoking the **get_charge_schedules** action. The event includes the following data fields:
 
 | Field | Description |
 | --- | --- |
@@ -26,7 +25,7 @@ To read the charging schedules the car must be awake. The charging schedules sto
 
 Most JSON fields map directly to the data returned by the car. Fields beginning with `*` are derived for convenience. For example, `days` is stored as a bitfield, while `*days` contains a human-readable representation of the selected days.
 
-For the most up-to-date event format, use the **Developer Tools → Events** page in HA to inspect the `esphome.tesla_schedules_updated` event.
+For the most up-to-date event format, use the **Tools → Events** page in HA to inspect the `esphome.tesla_schedules_updated` event.
 
 ### Using and displaying charging schedules in Home Assistant
 A convenient way to work with charging schedules in Home Assistant is to capture the event data into the attributes of a dedicated sensor. The schedule data can then be used in dashboards, templates, scripts, and automations.
@@ -74,12 +73,9 @@ This produces the following display:
 <img width=50%  alt="image" src="https://github.com/user-attachments/assets/4045d442-0f4a-459b-9cff-71fe3ba08241" />
 
 ### Creating a charging schedule
-The ability to create charging schedules is not enabled by default. The build-time parameter **allow_setting_schedules** must be set to non-zero to enable setting. You must rebuild the code if you change this parameter. The action to set a charging schedule is always available but any request will be rejected (with a helpful warning in the logs) if this parameter is not set non-zero.
-```
-  allow_setting_schedules: 0 # if = 0 the set_charge_schedule action will reject all requests. MUST rebuild if changed
-```
 #### Set charge schedule action
-The action to set a charge schedule is named **esphome.<your_friendly_name>_set_charge_schedule**. It provides all the fields of the Tesla message apart from ID (which is set internally from the current time), so it always adds a new schedule. They are as follows:
+The action to set a charge schedule is named **esphome.<your_friendly_name>_set_charge_schedule**. It provides all the fields of the Tesla message with the ID being optional (if it is supplied, the schedule with the provided ID is edited, otherwise a new schedule is created with the ID set to the binary current time). The fields are as follows:
+- ID - leave blank to create a new schedule, use an existing ID to edit a schedule)
 - name - doesn't seem to be used
 - days_of_week - 7 bit bit mask
 - start_enabled - boolean
@@ -92,9 +88,6 @@ The action to set a charge schedule is named **esphome.<your_friendly_name>_set_
 - longitude - float
 
 `days_of_week` bits are Sun = 1, Mon = 2, Tue = 4, Wed = 8, Thu = 16, Fri = 32, Sat = 64 (so Mon-Fri = 62, every day = 127).
-
-#### Edit charge schedule action
-**esphome.<your_friendly_name>_edit_charge_schedule** takes the same fields plus **schedule_id**. Give the ID of an existing schedule (from the schedule list) and that schedule is replaced with the values given; leave it empty to add a new schedule. The same build-time option applies.
 
 Some basic validation is performed and a request will be rejected if this validation fails (with a helpful message in the log). Validation includes days_of_week bit mask in range, times minutes do not exceed 24 hours, latitude and longitude are on the globe.
 
@@ -166,10 +159,9 @@ fields:
       boolean: {}
     default: false
 ```
-#### Other actions
-- **esphome.<your_friendly_name>_delete_charge_schedule** (`schedule_id`) deletes a schedule; the list is then re-read automatically.
-- **esphome.<your_friendly_name>_get_charge_schedules** reads the schedules (same as the button).
-- **esphome.<your_friendly_name>_set_scheduled_charging** (`start_time` in minutes after midnight, negative to disable) sets the older single "scheduled charging" start time.
 
 ### Deleting a charging schedule
-The **Delete a charging schedule** control (disabled by default) allows you to remove an individual charging schedule. Enter the **ID** of the schedule you wish to delete and submit the request. Once the schedule has been deleted, the list of charging schedules is automatically refreshed. Note this control wakes the car if it is asleep.
+The **esphome.<your_friendly_name>_delete_charge_schedule** action allows you to remove an individual charging schedule. Use the **ID** of the schedule you wish to delete and submit the request. Once the schedule has been deleted, the list of charging schedules is automatically refreshed. Note this action wakes the car if it is asleep.
+#### Other actions
+- **esphome.<your_friendly_name>_get_charge_schedules** reads the schedules.
+- **esphome.<your_friendly_name>_set_scheduled_charging** (`start_time` in minutes after midnight, negative to disable) sets the older single "scheduled charging" start time.
