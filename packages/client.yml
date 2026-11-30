@@ -133,6 +133,7 @@ tesla_ble_vehicle:
   charge_current_request_max:
     id: "charge_current_request_max"
     name: "Charge current request max"
+    disabled_by_default: true
   mins_to_limit:
     id: "mins_to_limit"
     name: "Minutes to limit"
