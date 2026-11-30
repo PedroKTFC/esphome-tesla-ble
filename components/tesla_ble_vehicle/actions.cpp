@@ -402,11 +402,6 @@ int TeslaBLEVehicle::actions_setChargeSchedule (
 *   Adds a charge schedule, or replaces an existing one if id is that of an existing schedule.
 */
 {
-	if (allow_setting_schedules_ == 0)
-	{
-		ESP_LOGW (TAG, "Setting charge schedules disabled. Set allow_setting_schedules in your yaml to non-zero and rebuild to enable.");
-		return 0;
-	}
 	if (!schedule_values_valid (days_of_week, start_time, end_time, latitude, longitude))
 	{ // Do some basic validation on the numbers provided so impossible values rejected
 		ESP_LOGE (TAG, "Set charge schedule command rejected, one or more of days_of_week, start_time, end_time, latitude and longitude out of range");
@@ -453,11 +448,6 @@ int TeslaBLEVehicle::actions_setPreconditionSchedule (
 *   Adds a preconditioning (departure) schedule, or replaces an existing one if id is that of an existing schedule.
 */
 {
-	if (allow_setting_schedules_ == 0)
-	{
-		ESP_LOGW (TAG, "Setting precondition schedules disabled. Set allow_setting_schedules in your yaml to non-zero and rebuild to enable.");
-		return 0;
-	}
 	if (!schedule_values_valid (days_of_week, precondition_time, 0, latitude, longitude))
 	{
 		ESP_LOGE (TAG, "Set precondition schedule command rejected, one or more of days_of_week, precondition_time, latitude and longitude out of range");
