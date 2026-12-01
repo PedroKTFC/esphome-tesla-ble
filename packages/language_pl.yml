@@ -1,0 +1,186 @@
+# including this file will regionalize the entities to Polish:
+# - localize all names to Polish terminology
+# - use km. instead of mi for distance units by default
+
+tesla_ble_vehicle:
+  id: tesla_ble_vehicle_id
+  is_asleep:
+    name: "W trybie uśpienia"
+  is_user_present:
+    name: "Wykryto osobę"
+  is_unlocked:
+    name: "Odblokowany"
+  is_charge_flap_open:
+    icon: mdi:ev-plug-ccs2
+    name: "Port ładowania"
+  is_boot_open:
+    name: "Bagażnik tylny"
+  is_frunk_open:
+    name: "Bagażnik przedni (Frunk)"
+  shift_state:
+    name: "Bieg"
+  defrost_state:
+    name: "Odszranianie"
+    filters:
+      - substitute:
+          - "Off -> Wyłączone"
+          - "Normal -> Normalne"
+          - "Max -> Maksymalne"
+  charge_state:
+    name: "Poziom naładowania"
+  odometer:
+    name: "Przebieg"
+    filters:
+      - multiply: 1.609344
+    unit_of_measurement: km
+  charge_current:
+    name: "Prąd ładowania"
+  charge_voltage:
+    name: "Napięcie ładowania"
+  charge_power:
+    name: "Moc ładowania"
+  charge_energy_added:
+    name: "Dodana energia"
+  charge_distance_added:
+    name: "Dodany zasięg"
+    filters:
+      - multiply: 1.609344
+    unit_of_measurement: km
+  max_soc:
+    name: "Limit ładowania"
+  max_amps:
+    name: "Ograniczenie prądu"
+  mins_to_limit:
+    name: "Czas do końca ładowania"
+  battery_range:
+    name: "Zasięg"
+    filters:
+      - multiply: 1.609344
+    unit_of_measurement: km
+  charging_state:
+    name: "Status ładowania"
+    filters:
+      - substitute:
+          - "Disconnected -> Odłączony"
+          - "Engaged -> Podłączony"
+          - "Charging -> Ładowanie"
+          - "Starting -> Uruchamianie"
+          - "Complete -> Zakończono"
+          - "Stopped -> Zatrzymano"
+          - "No Power -> Brak zasilania"
+  charge_port_latch_state:
+    name: "Blokada portu ładowania"
+    filters:
+      - substitute:
+          - "Engaged -> Zablokowany"
+          - "Disengaged -> Odblokowany"
+  last_update:
+    name: "Ostatnia aktualizacja"
+  is_climate_on:
+    name: "Klimatyzacja"
+  internal_temp:
+    name: "Temperatura wewnętrzna"
+  external_temp:
+    name: "Temperatura zewnętrzna"
+  windows_state:
+    name: "Okna"
+  tpms_pressure_fl:
+    name: "Ciśnienie w oponie przedniej lewej"
+  tpms_pressure_fr:
+    name: "Ciśnienie w oponie przedniej prawej"
+  tpms_pressure_rl:
+    name: "Ciśnienie w oponie tylnej lewej"
+  tpms_pressure_rr:
+    name: "Ciśnienie w oponie tylnej prawej"
+  ble_disconnected_time:
+    name: "Czas rozłączenia BLE"
+  charger_phases:
+    name: "Fazy ładowania"
+  charge_rate:
+    name: "Prędkość ładowania"
+  driver_temp:
+    name: "Temperatura klimatyzacji"
+
+button:
+  - id: !extend ble_pair
+    name: "Parowanie klucza BLE"
+  - id: !extend btn_wake_up
+    name: "Wybudź"
+  - id: !extend btn_flash_light
+    name: "Mignij światłami"
+  - id: !extend btn_sound_horn
+    name: "Użyj klaksonu"
+  - id: !extend btn_unlock_charge_port
+    name: "Odblokuj port ładowania"
+  - id: !extend btn_unlatch_driver_door
+    name: "Otwórz drzwi kierowcy"
+  - id: !extend btn_media_play
+    name: "Odtwórz/Wstrzymaj"
+  - id: !extend btn_media_next_track
+    name: "Następny utwór"
+  - id: !extend btn_media_previous_track
+    name: "Poprzedni utwór"
+  - id: !extend btn_regenerate_key
+    name: "Wygeneruj klucz ponownie"
+  - id: !extend btn_force_data_update
+    name: "Wymuś aktualizację danych"
+
+sensor:
+  - id: !extend ble_signal
+    name: "Siła sygnału BLE"
+  - id: !extend charge_power_calculated
+    name: "Obliczona moc ładowania"
+
+switch:
+  - id: !extend sw_charger
+    name: "Ładowanie"
+  - id: !extend sw_sentry_mode
+    name: "Tryb wartownika"
+  - id: !extend sw_climate
+    name: "Klimatyzacja"
+  - id: !extend sw_steering_wheel_heat
+    name: "Podgrzewanie kierownicy"
+  - id: !extend sw_low_power_mode
+    name: "Tryb niskiego zużycia energii"
+  - id: !extend sw_keep_accessory_power_on
+    name: "Pozostaw zasilanie akcesoriów"
+  - id: !extend sw_defrost_car
+    name: "Odszranianie pojazdu"
+  - id: !extend sw_ble_connection
+    name: "Połączenie BLE"
+  - id: !extend fast_poll_if_unlocked
+    name: "Szybkie odpytywanie po odblokowaniu"
+  - id: !extend wake_on_boot
+    name: "Wybudź przy uruchomieniu"
+
+lock:
+  - id: !extend lock_car
+    name: "Blokada pojazdu"
+
+cover:
+  - id: !extend cov_vent
+    name: "Uchyl okna"
+  - id: !extend cov_charge_port
+    name: "Port ładowania"
+  - id: !extend cov_boot
+    name: "Bagażnik tylny"
+  - id: !extend cov_frunk
+    name: "Bagażnik przedni (Frunk)"
+
+number:
+  - id: !extend charging_amps
+    name: "Prąd ładowania"
+  - id: !extend charging_limit
+    name: "Limit ładowania"
+  - id: !extend set_climate_temp
+    name: "Temperatura klimatyzacji"
+  - id: !extend post_wake_poll_time
+    name: "Interwał odpytywania po wybudzeniu"
+  - id: !extend poll_data_period
+    name: "Standardowy interwał odpytywania"
+  - id: !extend poll_asleep_period
+    name: "Interwał odpytywania w uśpieniu"
+  - id: !extend poll_charging_period
+    name: "Interwał odpytywania podczas ładowania"
+  - id: !extend ble_disconnected_min_time
+    name: "Min. czas rozłączenia BLE"
