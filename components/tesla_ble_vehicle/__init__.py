@@ -143,6 +143,18 @@ SENSORS = {
         icon = "mdi:update",),
     "software_update_version": text (TextSensorId.SoftwareUpdateVersion,
         icon = "mdi:tag-text-outline",),
+    "front_driver_door_closure_state": text (TextSensorId.FrontDriverDoorClosureState,
+        icon = "mdi:car-door-lock",),
+    "front_passenger_door_closure_state": text (TextSensorId.FrontPassengerDoorClosureState,
+        icon = "mdi:car-door-lock",),
+    "rear_driver_door_closure_state": text (TextSensorId.RearDriverDoorClosureState,
+        icon = "mdi:car-door-lock",),
+    "rear_passenger_door_closure_state": text (TextSensorId.RearPassengerDoorClosureState,
+        icon = "mdi:car-door-lock",),
+    "front_trunk_closure_state": text (TextSensorId.FrontTrunkClosureState,
+        icon = "mdi:car",),
+    "rear_trunk_closure_state": text (TextSensorId.RearTrunkClosureState,
+        icon = "mdi:car-back",),
 }
 
 SENSOR_TYPES_INFO = {
