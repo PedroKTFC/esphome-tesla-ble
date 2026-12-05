@@ -2209,16 +2209,10 @@ namespace esphome
           publishSensor (BinarySensorId::IsUnlocked, NAN);
           break;
       } // switch vehicleLockState
-      if (vehicleStatus.vehicleSleepStatus == VCSEC_VehicleSleepStatus_E_VEHICLE_SLEEP_STATUS_AWAKE)
+      if (vehicleStatus.has_closureStatuses)
       {
-        if (!binary_sensors_[static_cast<size_t>(BinarySensorId::IsChargeFlapOpen)]->has_state())
+        switch (vehicleStatus.closureStatuses.chargePort)
         {
-          publishSensor (BinarySensorId::IsChargeFlapOpen, true);
-        }
-        if (vehicleStatus.has_closureStatuses)
-        {
-          switch (vehicleStatus.closureStatuses.chargePort)
-          {
           case VCSEC_ClosureState_E_CLOSURESTATE_OPEN:
             publishSensor (BinarySensorId::IsChargeFlapOpen, true);
             break;
@@ -2227,14 +2221,14 @@ namespace esphome
             break;
           default:
             break;
-          } // switch chargePort
-        }
-        else
-        {
-          publishSensor (BinarySensorId::IsChargeFlapOpen, false);
-        }
+        } // switch chargePort
+        publishSensor (TextSensorId::FrontDriverDoorClosureState,    lookup_closure_state (vehicleStatus.closureStatuses.frontDriverDoor));
+        publishSensor (TextSensorId::FrontPassengerDoorClosureState, lookup_closure_state (vehicleStatus.closureStatuses.frontPassengerDoor));
+        publishSensor (TextSensorId::RearDriverDoorClosureState,     lookup_closure_state (vehicleStatus.closureStatuses.frontPassengerDoor));
+        publishSensor (TextSensorId::RearPassengerDoorClosureState,  lookup_closure_state (vehicleStatus.closureStatuses.rearPassengerDoor));
+        publishSensor (TextSensorId::FrontTrunkClosureState,         lookup_closure_state (vehicleStatus.closureStatuses.frontTrunk));
+        publishSensor (TextSensorId::RearTrunkClosureState,          lookup_closure_state (vehicleStatus.closureStatuses.rearTrunk));
       }
-
       return 0;
     }
 
