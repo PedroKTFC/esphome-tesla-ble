@@ -280,6 +280,12 @@ namespace esphome
             LastUpdate,
             SoftwareUpdateState,
             SoftwareUpdateVersion,
+            FrontDriverDoorClosureState,
+            FrontPassengerDoorClosureState,
+            RearDriverDoorClosureState,
+            RearPassengerDoorClosureState,
+            FrontTrunkClosureState,
+            RearTrunkClosureState,
             Count
         };
         enum class NumericSensorId : uint8_t {
@@ -618,6 +624,25 @@ namespace esphome
                         return entry.second;
                 }
                 return "Charge port latch state look up error";
+            }
+            inline static constexpr std::pair<int, const char*> CLOSURE_STATE_MAP[] = {
+                {VCSEC_ClosureState_E_CLOSURESTATE_CLOSED,         "Closed"},
+                {VCSEC_ClosureState_E_CLOSURESTATE_OPEN,           "Open"},
+                {VCSEC_ClosureState_E_CLOSURESTATE_AJAR,           "Ajar"},
+                {VCSEC_ClosureState_E_CLOSURESTATE_UNKNOWN,        "Unknown"},
+                {VCSEC_ClosureState_E_CLOSURESTATE_FAILED_UNLATCH, "Failed unlatch"},
+                {VCSEC_ClosureState_E_CLOSURESTATE_OPENING,        "Opening"},
+                {VCSEC_ClosureState_E_CLOSURESTATE_CLOSING,        "Closing"},
+            };
+            
+            std::string lookup_closure_state(int state)
+            {
+                for (const auto& entry : CLOSURE_STATE_MAP)
+                {
+                    if (entry.first == state)
+                        return entry.second;
+                }
+                return "Closure state lookup error";
             }
 #ifdef BUILD_SCHEDULES
             std::string days_to_string (int32_t days)
