@@ -223,6 +223,30 @@ tesla_ble_vehicle:
     id: "software_update_install_progress"
     name: "Software update install progress"
     disabled_by_default: true
+  front_driver_door_closure_state:
+    id: "front_driver_door_closure_state"
+    name: "Front driver door closure state"
+    disabled_by_default: true
+  front_passenger_door_closure_state:
+    id: front_passenger_door_closure_state
+    name: "Front passenger door closure state"
+    disabled_by_default: true
+  rear_driver_door_closure_state:
+    id: rear_driver_door_closure_state
+    name: "Rear driver door closure state"
+    disabled_by_default: true
+  rear_passenger_door_closure_state:
+    id: rear_passenger_door_closure_state
+    name: "Rear passenger door closure state"
+    disabled_by_default: true
+  front_trunk_closure_state:
+    id: front_trunk_closure_state
+    name: "Front trunk closure state"
+    disabled_by_default: true
+  rear_trunk_closure_state:
+    id: rear_trunk_closure_state
+    name: "Rear trunk closure state"
+    disabled_by_default: true
 
 button:
   - platform: template
