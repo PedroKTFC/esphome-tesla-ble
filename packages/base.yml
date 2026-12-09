@@ -28,6 +28,7 @@ esp32:
     sdkconfig_options:
       CONFIG_MBEDTLS_PEM_WRITE_C: y
       CONFIG_MBEDTLS_PEM_PARSE_C: y
+      CONFIG_MBEDTLS_PSA_CRYPTO_C: y
 #  toolchain: platformio
 
 external_components:
