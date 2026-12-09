@@ -65,6 +65,7 @@ namespace esphome
 
       this->initializeFlash();
       this->openNVSHandle();
+      psa_status_t status = psa_crypto_init(); // Intialise crypto library asap
       this->initializePrivateKey();
       this->loadSessionInfo();
     }
