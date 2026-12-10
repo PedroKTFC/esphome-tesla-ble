@@ -818,19 +818,19 @@ namespace esphome
 
         case UniversalMessage_Domain_DOMAIN_INFOTAINMENT:
         {
-          UniversalMessage_MessageFault_E fault = UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE;
+//          UniversalMessage_MessageFault_E fault = UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE;
+          UniversalMessage_MessageFault_E fault = read_queue_message_.has_signedMessageStatus ? read_queue_message_.signedMessageStatus.signed_message_fault : UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE;
           // pb_decode in parsePayloadCarServerResponse sets the proper defaults so no need for preinitialisation
           // But if pb_decode ever changes may need to revisit
-          const bool is_software_update_state_response = !command_queue_.empty() &&
-              command_queue_.front().domain == UniversalMessage_Domain_DOMAIN_INFOTAINMENT &&
-              command_queue_.front().action == BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE;
+          const bool is_software_update_state_response = !command_queue_.empty() && (command_queue_.front().domain == UniversalMessage_Domain_DOMAIN_INFOTAINMENT) && (command_queue_.front().action == BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE);
           if (is_software_update_state_response)
           {
             software_update_version_.clear();
             static_carserver_response_.response_msg.vehicleData.software_update_state.optional_version.version.funcs.decode = decode_software_update_version;
             static_carserver_response_.response_msg.vehicleData.software_update_state.optional_version.version.arg = &software_update_version_;
           }
-          int return_code = tesla_ble_client_->parsePayloadCarServerResponse(&read_queue_message_.payload.protobuf_message_as_bytes, &read_queue_message_.sub_sigData.signature_data, 1, fault, &static_carserver_response_);
+//          int return_code = tesla_ble_client_->parsePayloadCarServerResponse(&read_queue_message_.payload.protobuf_message_as_bytes, &read_queue_message_.sub_sigData.signature_data, 1, fault, &static_carserver_response_);
+          int return_code = tesla_ble_client_->parsePayloadCarServerResponse (&read_queue_message_.payload.protobuf_message_as_bytes, &read_queue_message_.sub_sigData.signature_data, read_queue_message_.which_sub_sigData, fault, &static_carserver_response_, read_queue_message_.flags);
           if (return_code != 0)
           {
             ESP_LOGE(TAG, "Failed to parse incoming message");
