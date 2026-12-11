@@ -1558,6 +1558,69 @@ namespace esphome
       return 0;
     }
 
+    int TeslaBLEVehicle::moveClosure (int moveWhat, VCSEC_ClosureMoveType_E moveType)
+    /*
+    *   Queues a VCSEC ClosureMoveRequest (trunk, frunk, charge port, driver door) instead of writing it
+    *   straight to BLE. Going through the command queue means the VCSEC session is validated/refreshed
+    *   before sending and the command is retried on a VCSEC ERROR/WAIT status or a timeout. Without this,
+    *   the first request after the session has gone stale (e.g. while the car is asleep) is silently dropped.
+    */
+    {
+      const char *what;
+      switch (moveWhat)
+      {
+        case VCSEC_ClosureMoveRequest_rearTrunk_tag:
+          what = "rear trunk";
+          break;
+        case VCSEC_ClosureMoveRequest_frontTrunk_tag:
+          what = "front trunk";
+          break;
+        case VCSEC_ClosureMoveRequest_chargePort_tag:
+          what = "charge port";
+          break;
+        case VCSEC_ClosureMoveRequest_frontDriverDoor_tag:
+          what = "driver door";
+          break;
+        default:
+          ESP_LOGE (TAG, "Invalid closure move request %d", moveWhat);
+          return -1;
+      }
+      const char *how;
+      switch (moveType)
+      {
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN:
+          how = "open";
+          break;
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_CLOSE:
+          how = "close";
+          break;
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_MOVE:
+          how = "move";
+          break;
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_STOP:
+          how = "stop";
+          break;
+        default:
+          how = "none";
+          break;
+      }
+      std::string command_name = std::string ("move closure ") + what + " " + how;
+      ESP_LOGI (TAG, "Adding %s command to queue", command_name.c_str());
+      placeAtFrontOfQueue (UniversalMessage_Domain_DOMAIN_VEHICLE_SECURITY,
+        [this, moveWhat, moveType]()
+        {
+          int return_code = this->sendVCSECClosureMoveRequestMessage (moveWhat, moveType);
+          if (return_code != 0)
+          {
+            ESP_LOGE (TAG, "Failed to send closure move request");
+            return return_code;
+          }
+          return 0;
+        },
+        command_name);
+      return 0;
+    }
+
     int TeslaBLEVehicle::sendVCSECInformationRequest()
     {
       ESP_LOGD(TAG, "Building sendVCSECInformationRequest");
