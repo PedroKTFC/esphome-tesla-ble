@@ -816,6 +816,10 @@ namespace esphome
               {
                 ESP_LOGI(TAG, "[%s] Received empty VCSEC acknowledgement, command completed", current_command.execute_name.c_str());
                 command_queue_.pop();
+                if (current_command.execute_name.rfind("move closure", 0) == 0)
+                {
+                  enqueueVCSECInformationRequest(); // Report the new closure state straight away
+                }
                 return;
               }
             }
@@ -1590,6 +1594,26 @@ namespace esphome
       return 0;
     }
 
+    void TeslaBLEVehicle::publishClosureState (BinarySensorId sensor, VCSEC_ClosureState_E state)
+    {
+      switch (state)
+      {
+        case VCSEC_ClosureState_E_CLOSURESTATE_CLOSED:
+          publishSensor (sensor, false);
+          break;
+        case VCSEC_ClosureState_E_CLOSURESTATE_OPEN:
+        case VCSEC_ClosureState_E_CLOSURESTATE_AJAR:
+        case VCSEC_ClosureState_E_CLOSURESTATE_OPENING:
+        case VCSEC_ClosureState_E_CLOSURESTATE_CLOSING:
+        case VCSEC_ClosureState_E_CLOSURESTATE_FAILED_UNLATCH:
+          publishSensor (sensor, true);
+          break;
+        case VCSEC_ClosureState_E_CLOSURESTATE_UNKNOWN:
+        default:
+          break; // Leave the last known state
+      }
+    }
+
     int TeslaBLEVehicle::moveClosure (int moveWhat, VCSEC_ClosureMoveType_E moveType)
     /*
     *   Queues a VCSEC ClosureMoveRequest (trunk, frunk, charge port, driver door) instead of writing it
@@ -2244,6 +2268,16 @@ namespace esphome
           publishSensor (BinarySensorId::IsUnlocked, NAN);
           break;
       } // switch vehicleLockState
+      if (vehicleStatus.has_closureStatuses)
+      {
+        /*
+        *   VCSEC reports the boot and frunk state with every status poll (also while asleep), so use it instead of
+        *   waiting for the much less frequent INFOTAINMENT closures poll. This makes the Boot/Frunk covers update
+        *   within seconds of being opened or closed.
+        */
+        publishClosureState (BinarySensorId::IsBootOpen, vehicleStatus.closureStatuses.rearTrunk);
+        publishClosureState (BinarySensorId::IsFrunkOpen, vehicleStatus.closureStatuses.frontTrunk);
+      }
       if (vehicleStatus.vehicleSleepStatus == VCSEC_VehicleSleepStatus_E_VEHICLE_SLEEP_STATUS_AWAKE)
       {
         if (!binary_sensors_[static_cast<size_t>(BinarySensorId::IsChargeFlapOpen)]->has_state())
