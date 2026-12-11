@@ -404,6 +404,17 @@ namespace esphome
       case BLECommandState::WAITING_FOR_RESPONSE:
         if ((now - current_command.last_tx_at) > MAX_LATENCY)
         {
+          if (current_command.execute_name.rfind("move closure", 0) == 0)
+          {
+            /*
+            *   Resending a closure move while the closure is already moving makes the vehicle stop and restart it
+            *   (the boot visibly pauses). The VCSEC session was validated before sending, so assume it was accepted.
+            *   A VCSEC ERROR/WAIT status still triggers a retry.
+            */
+            ESP_LOGW(TAG, "[%s] No response received, not resending closure move", current_command.execute_name.c_str());
+            pop_command_and_tidy_up ();
+            return;
+          }
           ESP_LOGW(TAG, "[%s] Timed out while waiting for command response", current_command.execute_name.c_str());
           current_command.state = BLECommandState::READY; // Maybe retry if too many attempts haven't been tried
           this->ble_read_buffer_.clear();         // Clear anything that's been received
@@ -789,6 +800,27 @@ namespace esphome
             ESP_LOGE(TAG, "Received nominal error");
             ESP_LOGE(TAG, "  error: %s", generic_error_to_string(vcsec_message.sub_message.nominalError.genericError));
             break;
+          }
+          case 0:
+          {
+            /*
+            *   An empty FromVCSECMessage is how the vehicle acknowledges a successful VCSEC command that has no
+            *   specific status to report (e.g. a ClosureMoveRequest), as in Tesla's vehicle-command. Treat it as
+            *   completion of a VCSEC command waiting for a response, otherwise the command times out and is resent.
+            */
+            if (!command_queue_.empty())
+            {
+              BLECommand current_command = command_queue_.front();
+              if ((current_command.domain == UniversalMessage_Domain_DOMAIN_VEHICLE_SECURITY) &&
+                  (current_command.state == BLECommandState::WAITING_FOR_RESPONSE))
+              {
+                ESP_LOGI(TAG, "[%s] Received empty VCSEC acknowledgement, command completed", current_command.execute_name.c_str());
+                command_queue_.pop();
+                return;
+              }
+            }
+            ESP_LOGD(TAG, "Received empty VCSEC message");
+            return;
           }
           default:
           {
