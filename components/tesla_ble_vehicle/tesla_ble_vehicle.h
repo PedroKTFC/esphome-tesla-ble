@@ -161,6 +161,7 @@ namespace esphome
         static const int BLOCK_LENGTH = 20;           // BLE MTU is 23 bytes, so we need to split the message into chunks (20 bytes as in vehicle_command)
         static const int MAX_RETRIES = 5;             // Max number of retries for a command
         static const int COMMAND_TIMEOUT = 30 * 1000; // Overall timeout for a command (30s)
+        static const uint32_t CLOSURES_FOLLOWUP_POLL_PERIOD = 8 * 1000; // Min interval between closures follow-up polls (8s)
 
         enum class BLECommandState
         {
@@ -380,6 +381,7 @@ namespace esphome
             int actions_buildCarServerVehicleActionMessage (int32_t parameter, pb_byte_t *output_buffer, size_t *output_length, int which_tag, uint64_t long_param = 0);
 
             int wake_on_boot_ = 0; // != 0 wakes car on device boot
+            uint32_t last_closures_followup_poll_ = 0; // millis() of the last closures follow-up poll
 
             int writeBLE(const unsigned char *message_buffer, size_t message_length, esp_gatt_write_type_t write_type, esp_gatt_auth_req_t auth_req);
             inline void pop_command_and_tidy_up ()

@@ -2278,6 +2278,25 @@ namespace esphome
         publishClosureState (BinarySensorId::IsBootOpen, vehicleStatus.closureStatuses.rearTrunk);
         publishClosureState (BinarySensorId::IsFrunkOpen, vehicleStatus.closureStatuses.frontTrunk);
       }
+      else if (vehicleStatus.vehicleSleepStatus == VCSEC_VehicleSleepStatus_E_VEHICLE_SLEEP_STATUS_AWAKE)
+      {
+        /*
+        *   The vehicle only includes closureStatuses while unlocked, and closing the boot usually locks the car,
+        *   so the final CLOSED state never arrives via VCSEC. While a boot/frunk is still believed open, ask
+        *   INFOTAINMENT for the closures state (a 'get', so it never wakes the car), at most once per poll period.
+        */
+        auto *boot = binary_sensors_[static_cast<size_t>(BinarySensorId::IsBootOpen)];
+        auto *frunk = binary_sensors_[static_cast<size_t>(BinarySensorId::IsFrunkOpen)];
+        bool believed_open = (boot != nullptr && boot->has_state() && boot->state) ||
+                             (frunk != nullptr && frunk->has_state() && frunk->state);
+        uint32_t now = millis();
+        if (believed_open && ((now - last_closures_followup_poll_) > CLOSURES_FOLLOWUP_POLL_PERIOD))
+        {
+          last_closures_followup_poll_ = now;
+          ESP_LOGD(TAG, "Closure state not reported by VCSEC while a closure is open, polling INFOTAINMENT closures state");
+          sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_CLOSURES_STATE, 0);
+        }
+      }
       if (vehicleStatus.vehicleSleepStatus == VCSEC_VehicleSleepStatus_E_VEHICLE_SLEEP_STATUS_AWAKE)
       {
         if (!binary_sensors_[static_cast<size_t>(BinarySensorId::IsChargeFlapOpen)]->has_state())
