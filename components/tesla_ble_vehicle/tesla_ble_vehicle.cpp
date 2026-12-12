@@ -404,6 +404,17 @@ namespace esphome
       case BLECommandState::WAITING_FOR_RESPONSE:
         if ((now - current_command.last_tx_at) > MAX_LATENCY)
         {
+          if (current_command.execute_name.rfind("move closure", 0) == 0)
+          {
+            /*
+            *   Resending a closure move while the closure is already moving makes the vehicle stop and restart it
+            *   (the boot visibly pauses). The VCSEC session was validated before sending, so assume it was accepted.
+            *   A VCSEC ERROR/WAIT status still triggers a retry.
+            */
+            ESP_LOGW(TAG, "[%s] No response received, not resending closure move", current_command.execute_name.c_str());
+            pop_command_and_tidy_up ();
+            return;
+          }
           ESP_LOGW(TAG, "[%s] Timed out while waiting for command response", current_command.execute_name.c_str());
           current_command.state = BLECommandState::READY; // Maybe retry if too many attempts haven't been tried
           this->ble_read_buffer_.clear();         // Clear anything that's been received
@@ -789,6 +800,31 @@ namespace esphome
             ESP_LOGE(TAG, "Received nominal error");
             ESP_LOGE(TAG, "  error: %s", generic_error_to_string(vcsec_message.sub_message.nominalError.genericError));
             break;
+          }
+          case 0:
+          {
+            /*
+            *   An empty FromVCSECMessage is how the vehicle acknowledges a successful VCSEC command that has no
+            *   specific status to report (e.g. a ClosureMoveRequest), as in Tesla's vehicle-command. Treat it as
+            *   completion of a VCSEC command waiting for a response, otherwise the command times out and is resent.
+            */
+            if (!command_queue_.empty())
+            {
+              BLECommand current_command = command_queue_.front();
+              if ((current_command.domain == UniversalMessage_Domain_DOMAIN_VEHICLE_SECURITY) &&
+                  (current_command.state == BLECommandState::WAITING_FOR_RESPONSE))
+              {
+                ESP_LOGI(TAG, "[%s] Received empty VCSEC acknowledgement, command completed", current_command.execute_name.c_str());
+                command_queue_.pop();
+                if (current_command.execute_name.rfind("move closure", 0) == 0)
+                {
+                  enqueueVCSECInformationRequest(); // Report the new closure state straight away
+                }
+                return;
+              }
+            }
+            ESP_LOGD(TAG, "Received empty VCSEC message");
+            return;
           }
           default:
           {
@@ -1558,6 +1594,89 @@ namespace esphome
       return 0;
     }
 
+    void TeslaBLEVehicle::publishClosureState (BinarySensorId sensor, VCSEC_ClosureState_E state)
+    {
+      switch (state)
+      {
+        case VCSEC_ClosureState_E_CLOSURESTATE_CLOSED:
+          publishSensor (sensor, false);
+          break;
+        case VCSEC_ClosureState_E_CLOSURESTATE_OPEN:
+        case VCSEC_ClosureState_E_CLOSURESTATE_AJAR:
+        case VCSEC_ClosureState_E_CLOSURESTATE_OPENING:
+        case VCSEC_ClosureState_E_CLOSURESTATE_CLOSING:
+        case VCSEC_ClosureState_E_CLOSURESTATE_FAILED_UNLATCH:
+          publishSensor (sensor, true);
+          break;
+        case VCSEC_ClosureState_E_CLOSURESTATE_UNKNOWN:
+        default:
+          break; // Leave the last known state
+      }
+    }
+
+    int TeslaBLEVehicle::moveClosure (int moveWhat, VCSEC_ClosureMoveType_E moveType)
+    /*
+    *   Queues a VCSEC ClosureMoveRequest (trunk, frunk, charge port, driver door) instead of writing it
+    *   straight to BLE. Going through the command queue means the VCSEC session is validated/refreshed
+    *   before sending and the command is retried on a VCSEC ERROR/WAIT status or a timeout. Without this,
+    *   the first request after the session has gone stale (e.g. while the car is asleep) is silently dropped.
+    */
+    {
+      const char *what;
+      switch (moveWhat)
+      {
+        case VCSEC_ClosureMoveRequest_rearTrunk_tag:
+          what = "rear trunk";
+          break;
+        case VCSEC_ClosureMoveRequest_frontTrunk_tag:
+          what = "front trunk";
+          break;
+        case VCSEC_ClosureMoveRequest_chargePort_tag:
+          what = "charge port";
+          break;
+        case VCSEC_ClosureMoveRequest_frontDriverDoor_tag:
+          what = "driver door";
+          break;
+        default:
+          ESP_LOGE (TAG, "Invalid closure move request %d", moveWhat);
+          return -1;
+      }
+      const char *how;
+      switch (moveType)
+      {
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN:
+          how = "open";
+          break;
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_CLOSE:
+          how = "close";
+          break;
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_MOVE:
+          how = "move";
+          break;
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_STOP:
+          how = "stop";
+          break;
+        default:
+          how = "none";
+          break;
+      }
+      std::string command_name = std::string ("move closure ") + what + " " + how;
+      ESP_LOGI (TAG, "Adding %s command to queue", command_name.c_str());
+      placeAtFrontOfQueue (UniversalMessage_Domain_DOMAIN_VEHICLE_SECURITY,
+        [this, moveWhat, moveType]()
+        {
+          int return_code = this->sendVCSECClosureMoveRequestMessage (moveWhat, moveType);
+          if (return_code != 0)
+          {
+            ESP_LOGE (TAG, "Failed to send closure move request");
+            return return_code;
+          }
+          return 0;
+        },
+        command_name);
+      return 0;
+    }
+
     int TeslaBLEVehicle::sendVCSECInformationRequest()
     {
       ESP_LOGD(TAG, "Building sendVCSECInformationRequest");
@@ -2149,6 +2268,47 @@ namespace esphome
           publishSensor (BinarySensorId::IsUnlocked, NAN);
           break;
       } // switch vehicleLockState
+      if (vehicleStatus.has_closureStatuses)
+      {
+        /*
+        *   VCSEC reports the boot and frunk state with every status poll (also while asleep), so use it instead of
+        *   waiting for the much less frequent INFOTAINMENT closures poll. This makes the Boot/Frunk covers update
+        *   within seconds of being opened or closed.
+        */
+        publishClosureState (BinarySensorId::IsBootOpen, vehicleStatus.closureStatuses.rearTrunk);
+        publishClosureState (BinarySensorId::IsFrunkOpen, vehicleStatus.closureStatuses.frontTrunk);
+      }
+      else
+      {
+        /*
+        *   The vehicle only includes closureStatuses while unlocked, and closing the boot usually locks the car,
+        *   so the final CLOSED state never arrives via VCSEC.
+        *   The vehicle refuses to lock while a door, the boot or the frunk is open, so a locked vehicle means
+        *   both are closed: report that straight away. While awake, confirm it (or, if still unlocked, find out)
+        *   by asking INFOTAINMENT for the closures state - a 'get', so it never wakes the car - at most once per
+        *   CLOSURES_FOLLOWUP_POLL_PERIOD.
+        */
+        auto *boot = binary_sensors_[static_cast<size_t>(BinarySensorId::IsBootOpen)];
+        auto *frunk = binary_sensors_[static_cast<size_t>(BinarySensorId::IsFrunkOpen)];
+        bool believed_open = (boot != nullptr && boot->has_state() && boot->state) ||
+                             (frunk != nullptr && frunk->has_state() && frunk->state);
+        bool locked = (vehicleStatus.vehicleLockState == VCSEC_VehicleLockState_E_VEHICLELOCKSTATE_LOCKED) ||
+                      (vehicleStatus.vehicleLockState == VCSEC_VehicleLockState_E_VEHICLELOCKSTATE_INTERNAL_LOCKED);
+        if (locked)
+        {
+          publishSensor (BinarySensorId::IsBootOpen, false);
+          publishSensor (BinarySensorId::IsFrunkOpen, false);
+        }
+        uint32_t now = millis();
+        if (believed_open &&
+            (vehicleStatus.vehicleSleepStatus == VCSEC_VehicleSleepStatus_E_VEHICLE_SLEEP_STATUS_AWAKE) &&
+            ((now - last_closures_followup_poll_) > CLOSURES_FOLLOWUP_POLL_PERIOD))
+        {
+          last_closures_followup_poll_ = now;
+          ESP_LOGD(TAG, "Closure state not reported by VCSEC while a closure was open (locked=%d), polling INFOTAINMENT closures state", locked);
+          sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_CLOSURES_STATE, 0);
+        }
+      }
       if (vehicleStatus.vehicleSleepStatus == VCSEC_VehicleSleepStatus_E_VEHICLE_SLEEP_STATUS_AWAKE)
       {
         if (!binary_sensors_[static_cast<size_t>(BinarySensorId::IsChargeFlapOpen)]->has_state())
