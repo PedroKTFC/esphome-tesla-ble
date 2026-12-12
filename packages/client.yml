@@ -49,6 +49,9 @@ esphome:
               "\n*** See tesla-ble.example.yml for details.                                                 ***"
               "\n***                                                                                        ***"
               "\n**********************************************************************************************");
+      # The BLE client is always enabled at boot, but its switch only reports state once a connection completes or drops
+      # (and ignores restore_mode), so it shows Off after a reboot. Publish the real state (runs after setup).
+      - lambda: id(sw_ble_connection).publish_state(id(ble_tesla_id)->enabled);
 
 ble_client:
   - mac_address: $ble_mac_address
@@ -75,7 +78,7 @@ tesla_ble_vehicle:
   ble_disconnected_min_time: 300 # Minimum time BLE must be disconnected before sensors are Unknwon (s)
   fast_poll_if_unlocked: 0 # if != 0, fast polls are enabled when unlocked
   wake_on_boot: 0 # != 0 wakes car on device boot
-  allow_setting_schedules: 0 # if = 0 the set_charge_schedule action will reject all requests. MUST rebuild if changed
+  allow_setting_schedules: 0 # if = 0 the set_charge_schedule and set_precondition_schedule actions reject all requests. MUST rebuild if changed
 
   is_asleep:
     id: "is_asleep"
@@ -130,6 +133,10 @@ tesla_ble_vehicle:
   max_amps:
     id: "max_amps"
     name: "Current limit"
+  charge_current_request_max:
+    id: "charge_current_request_max"
+    name: "Charge current request max"
+    disabled_by_default: true
   mins_to_limit:
     id: "mins_to_limit"
     name: "Minutes to limit"
@@ -216,6 +223,30 @@ tesla_ble_vehicle:
     id: "software_update_install_progress"
     name: "Software update install progress"
     disabled_by_default: true
+  front_driver_door_closure_state:
+    id: "front_driver_door_closure_state"
+    name: "Front driver door closure state"
+    disabled_by_default: true
+  front_passenger_door_closure_state:
+    id: front_passenger_door_closure_state
+    name: "Front passenger door closure state"
+    disabled_by_default: true
+  rear_driver_door_closure_state:
+    id: rear_driver_door_closure_state
+    name: "Rear driver door closure state"
+    disabled_by_default: true
+  rear_passenger_door_closure_state:
+    id: rear_passenger_door_closure_state
+    name: "Rear passenger door closure state"
+    disabled_by_default: true
+  front_trunk_closure_state:
+    id: front_trunk_closure_state
+    name: "Front trunk closure state"
+    disabled_by_default: true
+  rear_trunk_closure_state:
+    id: rear_trunk_closure_state
+    name: "Rear trunk closure state"
+    disabled_by_default: true
 
 button:
   - platform: template
@@ -284,14 +315,6 @@ button:
     icon: mdi:skip-previous
     on_press:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::MEDIA_PREVIOUS_TRACK, 0);
-    disabled_by_default: true
-
-  - platform: template
-    id: btn_get_charge_schedule_state
-    name: Get charge schedules
-    icon: mdi:download-multiple
-    on_press:
-      - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::GET_CHARGE_SCHEDULE_STATE, 0);
     disabled_by_default: true
 
   - platform: template
@@ -731,24 +754,6 @@ number:
       - lambda: |-
           id(tesla_ble_vehicle_id)->ble_disconnected_min_time_ = x * 1000;
 
-text:
-  - platform: template
-    name: "Delete a charging schedule"
-    id: del_charging_schedule
-    icon: mdi:delete-clock
-    mode: text
-    update_interval: 2s
-    set_action:
-      - lambda: |-
-          uint64_t id = strtoull(x.c_str(), nullptr, 10);
-          if (id == 0)
-          {
-            ESP_LOGW("client.yml", "Invalid charging schedule ID %s, schedule delete not sent", x.c_str());
-            return;
-          }
-          id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::DEL_CHARGING_SCHEDULE, 0, id);
-    disabled_by_default: true
-
 select:
   - platform: template
     name: "Cabin overheat protection"
@@ -890,36 +895,6 @@ select:
           level: !lambda 'return x;'
     disabled_by_default: true
 
-api:
-  actions:
-    - action: set_charge_schedule
-      variables:
-#        id: uint64   ## Set internally
-        name: string
-        days_of_week: int
-        start_enabled: bool
-        start_time: int
-        end_enabled: bool
-        end_time: int
-        one_time: bool
-        enabled: bool
-        latitude: float
-        longitude: float
-      then:
-        - lambda: |-
-            id(tesla_ble_vehicle_id)->actions_setChargeSchedule (
-              // id,
-              name,
-              days_of_week,
-              start_enabled,
-              start_time,
-              end_enabled,
-              end_time,
-              one_time,
-              enabled,
-              latitude,
-              longitude
-            );
 script:
 # Reduce repetition in seat heater configuration
   - id: set_seat_heater

@@ -90,6 +90,8 @@ There are two categories, those available even when asleep and those only when a
   - Charger phases (1 or 3). Disabled by default.
   - Charging state (eg Stopped, Charging, Complete)
   - Climate (on/off)
+  - Battery heater (on/off)
+  - Preconditioning (on/off)
   - Climate temperature (°C). Note this is actually the driver's temperature setting.
   - Current limit setting (Amps)
   - Defrost state (on/off)
@@ -118,9 +120,21 @@ The software update sensors are polled every 13 data polls. To combine these sen
 
 For automations that must detect stale charging readings, see the optional [charging freshness package](./docs/charging-freshness.md). It exposes per-field receipt timestamps even when the values stay unchanged.
 
-### Charging schedules
+### Charging and preconditioning schedules
 
-Please refer to [charging_schedules.md](./docs/charging_schedules.md) for how to view, set and delete charging schedules.
+Functionality for charging and preconditioning schedules is not included in the basic build by default. To add this functionality your yaml needs to include the schedules.yml package as shown below:
+```
+packages:
+  remote_package_files:
+    url: https://github.com/PedroKTFC/esphome-tesla-ble/
+    files:
+      - packages/base.yml
+      - packages/common.yml
+      - packages/project.yml
+      - packages/client.yml
+      - packages/schedules.yml
+```
+Please refer to [charging_schedules.md](./docs/charging_schedules.md) and [preconditioning.md](./docs/preconditioning.md) for how to view, add, edit and delete charging and preconditioning (departure) schedules.
 
 ### Diagnostics
 

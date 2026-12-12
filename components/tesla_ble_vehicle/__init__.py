@@ -1,13 +1,16 @@
 import esphome.codegen as cg
 import esphome.config_validation as cv
+from esphome.core import CORE
 from esphome.components import ble_client, binary_sensor, text_sensor, sensor, switch, select
-from esphome.const import CONF_ID, STATE_CLASS_MEASUREMENT
+from esphome.const import CONF_ID, STATE_CLASS_MEASUREMENT, CONF_ESPHOME, CONF_BUILD_FLAGS
 from enum import Enum, auto
 from dataclasses import dataclass
 from typing import Dict, Any
 
 CODEOWNERS = ["@PedroKTFC"]
 DEPENDENCIES = ["ble_client"]
+
+ICON_CURRENT_AC = "mdi:current-ac"
 
 class SensorTypes(Enum):
     BINARY =  auto()
@@ -77,7 +80,7 @@ SENSORS = {
     "charge_energy_added": numeric (NumericSensorId.ChargeEnergyAdded,
         icon = "mdi:battery-positive", device_class = sensor.DEVICE_CLASS_ENERGY_STORAGE, accuracy_decimals = 2, unit_of_measurement = "kWh",),
     "charge_current": numeric (NumericSensorId.ChargeCurrent,
-        icon = "mdi:current-ac", device_class = sensor.DEVICE_CLASS_CURRENT, unit_of_measurement = "A",),
+        icon = ICON_CURRENT_AC, device_class = sensor.DEVICE_CLASS_CURRENT, unit_of_measurement = "A",),
     "charge_voltage": numeric (NumericSensorId.ChargeVoltage,
         icon = "mdi:flash-triangle", device_class = sensor.DEVICE_CLASS_VOLTAGE, unit_of_measurement = "V",),
     "charge_power": numeric (NumericSensorId.ChargePower,
@@ -85,7 +88,7 @@ SENSORS = {
     "max_soc": numeric (NumericSensorId.MaxSoc,
         icon = "mdi:battery-lock", device_class = sensor.DEVICE_CLASS_BATTERY, unit_of_measurement = "%",),
     "max_amps": numeric (NumericSensorId.MaxAmps,
-        icon = "mdi:current-ac", device_class = sensor.DEVICE_CLASS_CURRENT, unit_of_measurement = "A",),
+        icon = ICON_CURRENT_AC, device_class = sensor.DEVICE_CLASS_CURRENT, unit_of_measurement = "A",),
     "mins_to_limit": numeric (NumericSensorId.MinsToLimit,
         icon = "mdi:timer-sand", device_class = sensor.DEVICE_CLASS_DURATION, unit_of_measurement = "min",),
     "battery_range": numeric (NumericSensorId.BatteryRange,
@@ -106,6 +109,10 @@ SENSORS = {
         icon = "mdi:tire", device_class = sensor.DEVICE_CLASS_PRESSURE, accuracy_decimals = 1, unit_of_measurement = "bar",),
     "is_climate_on": binary (BinarySensorId.IsClimateOn,
         icon = "mdi:fan",),
+    "is_battery_heater_on": binary (BinarySensorId.IsBatteryHeaterOn,
+        icon = "mdi:battery-heart-variant", device_class = binary_sensor.DEVICE_CLASS_HEAT,),
+    "is_preconditioning": binary (BinarySensorId.IsPreconditioning,
+        icon = "mdi:car-defrost-front", device_class = binary_sensor.DEVICE_CLASS_RUNNING,),
     "windows_state": binary (BinarySensorId.WindowsState,
         icon = "mdi:car-door", device_class = binary_sensor.DEVICE_CLASS_WINDOW,),
     "software_update_available": binary (BinarySensorId.SoftwareUpdateAvailable,
@@ -130,10 +137,24 @@ SENSORS = {
         icon = "mdi:progress-download", state_class = STATE_CLASS_MEASUREMENT, accuracy_decimals = 0, unit_of_measurement = "%",),
     "software_update_install_progress": numeric (NumericSensorId.SoftwareUpdateInstallProgress,
         icon = "mdi:progress-wrench", state_class = STATE_CLASS_MEASUREMENT, accuracy_decimals = 0, unit_of_measurement = "%",),
+    "charge_current_request_max": numeric (NumericSensorId.ChargeCurrentRequestMax,
+        icon = ICON_CURRENT_AC, device_class = sensor.DEVICE_CLASS_CURRENT, unit_of_measurement = "A",),
     "software_update_state": text (TextSensorId.SoftwareUpdateState,
         icon = "mdi:update",),
     "software_update_version": text (TextSensorId.SoftwareUpdateVersion,
         icon = "mdi:tag-text-outline",),
+    "front_driver_door_closure_state": text (TextSensorId.FrontDriverDoorClosureState,
+        icon = "mdi:car-door-lock",),
+    "front_passenger_door_closure_state": text (TextSensorId.FrontPassengerDoorClosureState,
+        icon = "mdi:car-door-lock",),
+    "rear_driver_door_closure_state": text (TextSensorId.RearDriverDoorClosureState,
+        icon = "mdi:car-door-lock",),
+    "rear_passenger_door_closure_state": text (TextSensorId.RearPassengerDoorClosureState,
+        icon = "mdi:car-door-lock",),
+    "front_trunk_closure_state": text (TextSensorId.FrontTrunkClosureState,
+        icon = "mdi:car",),
+    "rear_trunk_closure_state": text (TextSensorId.RearTrunkClosureState,
+        icon = "mdi:car-back",),
 }
 
 SENSOR_TYPES_INFO = {
@@ -153,6 +174,15 @@ SENSOR_TYPES_INFO = {
         "setter"    : "set_numeric_sensor",
     },
 }
+
+PRECONDITIONING_SENSOR_KEYS = { # Sensors specific to preconditioning to only be used if schedules package included
+    "is_battery_heater_on",
+    "is_preconditioning",
+}
+
+def _has_flag(flag_name: str) -> bool:
+    flags = CORE.config.get(CONF_ESPHOME, {}).get(CONF_BUILD_FLAGS, [])
+    return any(f == f"-D{flag_name}" or f.startswith(f"-D{flag_name}=") for f in flags)
 
 schema_dict = {
     cv.GenerateID(CONF_ID): cv.declare_id(TeslaBLEVehicle),
@@ -237,8 +267,11 @@ async def to_code(config):
         cg.add(var.set_seat_heater_rear_right_select(sel))
         
     # 🔁 Auto-register all sensors
+    build_schedules = _has_flag("BUILD_SCHEDULES")
     for key, spec in SENSORS.items():
         if key not in config:
+            continue
+        if (key in PRECONDITIONING_SENSOR_KEYS) and (not build_schedules): # Skip preconditioning sensors if schedules package not included
             continue
         info = SENSOR_TYPES_INFO[spec.type]
         sensor_obj = await info["creator"](config[key])
