@@ -12,7 +12,7 @@ substitutions:
 esphome:
   project:
     name: PedroKTFC.esphome-tesla-ble
-    version: "2026.12.0"
+    version: "2026.12.1"
   name: ${device_name}
   name_add_mac_suffix: false
   friendly_name: ${friendly_name}
@@ -25,6 +25,7 @@ esp32:
   flash_size: $flash_size
   framework:
     type: esp-idf
+    version: 5.5.2
     sdkconfig_options:
       CONFIG_MBEDTLS_PEM_WRITE_C: y
       CONFIG_MBEDTLS_PEM_PARSE_C: y
