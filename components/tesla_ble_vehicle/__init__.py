@@ -9,6 +9,7 @@ from typing import Dict, Any
 
 CODEOWNERS = ["@PedroKTFC"]
 DEPENDENCIES = ["ble_client"]
+AUTO_LOAD = ["climate"]
 
 ICON_CURRENT_AC = "mdi:current-ac"
 

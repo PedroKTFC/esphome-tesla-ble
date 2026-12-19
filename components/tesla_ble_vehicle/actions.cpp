@@ -171,6 +171,21 @@ int TeslaBLEVehicle::actions_buildCarServerVehicleActionMessage (
 		vehicle_action_msg_.hvacTemperatureAdjustmentAction.driver_temp_celsius   = set_value;
 		vehicle_action_msg_.hvacTemperatureAdjustmentAction.passenger_temp_celsius = set_value;
 		break;
+	case CarServer_VehicleAction_hvacClimateKeeperAction_tag:
+		switch (set_value)
+		{
+		case CarServer_HvacClimateKeeperAction_ClimateKeeperAction_E_ClimateKeeperAction_Off:
+		case CarServer_HvacClimateKeeperAction_ClimateKeeperAction_E_ClimateKeeperAction_On:
+		case CarServer_HvacClimateKeeperAction_ClimateKeeperAction_E_ClimateKeeperAction_Dog:
+		case CarServer_HvacClimateKeeperAction_ClimateKeeperAction_E_ClimateKeeperAction_Camp:
+			vehicle_action_msg_.hvacClimateKeeperAction                     = CarServer_HvacClimateKeeperAction_init_default;
+			vehicle_action_msg_.hvacClimateKeeperAction.ClimateKeeperAction = static_cast<CarServer_HvacClimateKeeperAction_ClimateKeeperAction_E>(set_value);
+			break;
+		default:
+			ESP_LOGE (TAG, "Tag type %i, unexpected climate keeper set_value received %" PRId32, which_tag, set_value);
+			return TeslaBLE::TeslaBLE_Status_E_ERROR_INTERNAL;
+		}
+		break;
 	case CarServer_VehicleAction_mediaPlayAction_tag:
 		vehicle_action_msg_.mediaPlayAction             = CarServer_MediaPlayAction_init_default;
 		vehicle_action_msg_.mediaPlayAction.dummy_field = 1;
@@ -326,10 +341,9 @@ int TeslaBLEVehicle::actions_buildCarServerVehicleActionMessage (
 	}
 	return TeslaBLE::TeslaBLE_Status_E_OK;
 }
-#ifdef BUILD_SCHEDULES
 int TeslaBLEVehicle::actions_queueBuiltAction (BLE_CarServer_VehicleAction action, std::function<void(CarServer_VehicleAction&)> fill)
 /*
-*   Queues a vehicle action whose message is too complex for actions_buildCarServerVehicleActionMessage (eg schedules). fill() sets
+*   Queues a vehicle action whose message is too complex for actions_buildCarServerVehicleActionMessage (eg schedules, float params). fill() sets
 *   the action specific part of the message. The action's ACTION_SPECIFICS row determines the tag and the get done afterwards.
 */
 {
@@ -364,6 +378,25 @@ int TeslaBLEVehicle::actions_queueBuiltAction (BLE_CarServer_VehicleAction actio
 	placeAtFrontOfQueue (UniversalMessage_Domain_DOMAIN_INFOTAINMENT, execute_cmd, action_str, action);
 	return TeslaBLE::TeslaBLE_Status_E_OK;
 }
+int TeslaBLEVehicle::setClimateTemp (float temp_celsius)
+{
+	if (std::isnan(temp_celsius) || (temp_celsius < MIN_CLIMATE_TEMP) || (temp_celsius > MAX_CLIMATE_TEMP))
+	{
+		ESP_LOGW (TAG, "[setClimateTemp] Temperature %.1f out of range %.0f-%.0f, temperature not changed",
+		          temp_celsius, MIN_CLIMATE_TEMP, MAX_CLIMATE_TEMP);
+		return TeslaBLE::TeslaBLE_Status_E_ERROR_INTERNAL;
+	}
+	ESP_LOGI (TAG, "[setClimateTemp] Setting climate temperature to %.1f C", temp_celsius);
+	return actions_queueBuiltAction (BLE_CarServer_VehicleAction::SET_CLIMATE_TEMP,
+		[=](CarServer_VehicleAction& vehicle_action)
+		{
+			auto& adjust = vehicle_action.vehicle_action_msg.hvacTemperatureAdjustmentAction;
+			adjust                        = CarServer_HvacTemperatureAdjustmentAction_init_default;
+			adjust.driver_temp_celsius    = temp_celsius;
+			adjust.passenger_temp_celsius = temp_celsius;
+		});
+}
+#ifdef BUILD_SCHEDULES
 static bool schedule_values_valid (int days_of_week, int time1, int time2, float latitude, float longitude)
 {
 	return (days_of_week > 0)    and (days_of_week <= 127) and
@@ -538,19 +571,7 @@ int TeslaBLEVehicle::actions_startPreconditioning (float temperature)
 	sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::SET_HVAC_SWITCH, 1);
 	if (temperature > 0)
 	{
-		if ((temperature < 15.0) or (temperature > 28.0))
-		{
-			ESP_LOGW (TAG, "Preconditioning temperature %.1f out of range 15-28, temperature not changed", temperature);
-			return 0;
-		}
-		actions_queueBuiltAction (BLE_CarServer_VehicleAction::SET_CLIMATE_TEMP,
-			[=](CarServer_VehicleAction& vehicle_action)
-			{
-				auto& adjust = vehicle_action.vehicle_action_msg.hvacTemperatureAdjustmentAction;
-				adjust                        = CarServer_HvacTemperatureAdjustmentAction_init_default;
-				adjust.driver_temp_celsius    = temperature;
-				adjust.passenger_temp_celsius = temperature;
-			});
+		setClimateTemp (temperature);
 	}
 	return 0;
 }

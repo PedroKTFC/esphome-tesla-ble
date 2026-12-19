@@ -20,6 +20,7 @@
 
 #include "log.h"
 #include "tesla_ble_vehicle.h"
+#include "tesla_ble_climate.h"
 
 namespace esphome
 {
@@ -1607,6 +1608,33 @@ namespace esphome
           action_str);
     }
 
+    void TeslaBLEVehicle::setUnknown (bool has_state) // has_state is an anachronism
+    {
+      for (auto* s : numeric_sensors_)
+        if (s) s->publish_state(NAN);
+      for (auto* s : text_sensors_)
+        if (s) s->publish_state("Unknown");
+      for (auto* s : binary_sensors_)
+        if (s) s->invalidate_state();
+      if (cabin_overheat_select_)
+        cabin_overheat_select_->publish_state("Unknown");
+      if (cabin_overheat_temp_select_)
+        cabin_overheat_temp_select_->publish_state("Unknown");
+      if (seat_heater_front_left_select_)
+        seat_heater_front_left_select_->publish_state("Unknown");
+      if (seat_heater_front_right_select_)
+        seat_heater_front_right_select_->publish_state("Unknown");
+      if (seat_heater_rear_left_select_)
+        seat_heater_rear_left_select_->publish_state("Unknown");
+      if (seat_heater_rear_center_select_)
+        seat_heater_rear_center_select_->publish_state("Unknown");
+      if (seat_heater_rear_right_select_)
+        seat_heater_rear_right_select_->publish_state("Unknown");
+      if (climate_ != nullptr)
+        climate_->set_unknown();
+      infotainment_state_unknown_ = true;
+    }
+
     int TeslaBLEVehicle::sendCarServerVehicleActionMessage(BLE_CarServer_VehicleAction action, int param, uint64_t long_param)
     /*
     *   Causes the appropriate message to be built using the ACTION_SPECIFICS table.
@@ -1666,7 +1694,7 @@ namespace esphome
           }
           return 0;
         };
-        ESP_LOGI(TAG, "[%s] Adding command to queue (param=%d)", action_str.c_str(), static_cast<int>(param));
+      ESP_LOGI(TAG, "[%s] Adding command to queue (param=%d)", action_str.c_str(), static_cast<int>(param));
       if (get_action_detail(action).whichMsg == AllowedMsg::VehicleActionMessage)
       {
         placeAtFrontOfQueue (UniversalMessage_Domain_DOMAIN_INFOTAINMENT, execute_cmd, action_str, action);
@@ -1970,8 +1998,14 @@ namespace esphome
                            climate_state.which_optional_battery_heater ? climate_state.optional_battery_heater.battery_heater : false);
             publishSensor (BinarySensorId::IsPreconditioning,
                            climate_state.which_optional_is_preconditioning ? climate_state.optional_is_preconditioning.is_preconditioning : false);
-            publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
 #endif // BUILD_SCHEDULES
+
+            if (climate_ != nullptr)
+            {
+              climate_->update_from_climate_state(climate_state);
+            }
+
+            publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
           }
           else if (carserver_response.response_msg.vehicleData.has_closures_state)
           {

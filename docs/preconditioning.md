@@ -15,7 +15,7 @@ In the action names below, `tesla_ble` is your device name with `-` replaced by 
 | `start_preconditioning` | `temperature` (°C, 15-28, `0` keeps the current setting) | Sets driver and passenger temperature, then turns climate on. Wakes the car. |
 | `stop_preconditioning` | | Turns climate off. |
 
-The existing **Climate** switch and **Defrost** (max preconditioning) switch also still work.
+The **Climate control** entity (including its **Defrost** preset for max preconditioning) also works.
 
 ### Battery warming
 Tesla's protocol has no separate "warm the battery" command (neither BLE nor the Fleet API). The car heats the battery itself when it preconditions in the cold: preconditioning schedules, scheduled departure, climate on, and most strongly **Defrost** (max preconditioning). Two binary sensors show what the car is actually doing:
