@@ -25,7 +25,6 @@ esp32:
   flash_size: $flash_size
   framework:
     type: esp-idf
-    version: 5.5.2
     sdkconfig_options:
       CONFIG_MBEDTLS_PEM_WRITE_C: y
       CONFIG_MBEDTLS_PEM_PARSE_C: y
