@@ -167,22 +167,21 @@ namespace esphome
             {BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE,        "getSoftwareUpdateState",    AllowedMsg::GetVehicleDataMessage, CarServer_GetVehicleData_getSoftwareUpdateState_tag,           GetOnSet::Invalid,               13},
         }};
         static_assert(ACTION_SPECIFICS.size() == static_cast<std::size_t>(BLE_CarServer_VehicleAction::_COUNT), "ACTION_SPECIFICS size does not match BLE_CarServer_VehicleAction");
-        static const char *const TAG = "tesla_ble_vehicle";
-        static const char *nvs_key_infotainment = "tk_infotainment";
-        static const char *nvs_key_vcsec = "tk_vcsec";
-
-        static const char *const SERVICE_UUID = "00000211-b2d1-43f0-9b88-960cebf8b91e";
-        static const char *const READ_UUID = "00000213-b2d1-43f0-9b88-960cebf8b91e";
-        static const char *const WRITE_UUID = "00000212-b2d1-43f0-9b88-960cebf8b91e";
-
-        static const int PRIVATE_KEY_SIZE = 228;
-        static const int PUBLIC_KEY_SIZE = 65;
-        static const int MAX_BLE_MESSAGE_SIZE = 4096; // Max size of a BLE message
-        static const int RX_TIMEOUT = 1 * 1000;       // Timeout interval between receiving chunks of a message (1s)
-        static const int MAX_LATENCY = 4 * 1000;      // Max allowed error when syncing vehicle clock (4s)
-        static const int BLOCK_LENGTH = 20;           // BLE MTU is 23 bytes, so we need to split the message into chunks (20 bytes as in vehicle_command)
-        static const int MAX_RETRIES = 5;             // Max number of retries for a command
-        static const int COMMAND_TIMEOUT = 30 * 1000; // Overall timeout for a command (30s)
+        static const char *const TAG                        = "tesla_ble_vehicle";
+        static const char *nvs_key_infotainment             = "tk_infotainment";
+        static const char *nvs_key_vcsec                    = "tk_vcsec";
+        static const char *const SERVICE_UUID               = "00000211-b2d1-43f0-9b88-960cebf8b91e";
+        static const char *const READ_UUID                  = "00000213-b2d1-43f0-9b88-960cebf8b91e";
+        static const char *const WRITE_UUID                 = "00000212-b2d1-43f0-9b88-960cebf8b91e";
+        static const int PRIVATE_KEY_SIZE                   = 228;
+        static const int PUBLIC_KEY_SIZE                    = 65;
+        static const int MAX_BLE_MESSAGE_SIZE               = 4096; // Max size of a BLE message
+        static const int RX_TIMEOUT                         = 1 * 1000; // Timeout interval between receiving chunks of a message (1s)
+        static const int MAX_LATENCY                        = 4 * 1000; // Max allowed error when syncing vehicle clock (4s)
+        static const int BLOCK_LENGTH                       = 20; // BLE MTU is 23 bytes, so we need to split the message into chunks (20 bytes as in vehicle_command)
+        static const int MAX_RETRIES                        = 5; // Max number of retries for a command
+        static const int COMMAND_TIMEOUT                    = 30 * 1000; // Overall timeout for a command (30s)
+        static const uint32_t CLOSURES_FOLLOWUP_POLL_PERIOD = 8 * 1000; // Min interval between closures follow-up polls (8s)
 
         enum class BLECommandState
         {
@@ -387,6 +386,8 @@ namespace esphome
 
             int wakeVehicle(void);
             int lockVehicle (VCSEC_RKEAction_E lock);
+            int moveClosure (int moveWhat, VCSEC_ClosureMoveType_E moveType);
+            void publishBinaryClosureState (BinarySensorId sensor, VCSEC_ClosureState_E state);
             void placeAtFrontOfQueue (UniversalMessage_Domain domain, std::function<int()> execute, std::string execute_name, BLE_CarServer_VehicleAction action = BLE_CarServer_VehicleAction::DO_NOTHING);
     
             int sendVCSECActionMessage(VCSEC_RKEAction_E action);
@@ -433,7 +434,8 @@ namespace esphome
             int actions_buildCarServerGetVehicleDataMessage(pb_byte_t *output_buffer, size_t *output_length, int which_get);
             int actions_buildCarServerVehicleActionMessage (int32_t parameter, pb_byte_t *output_buffer, size_t *output_length, int which_tag, uint64_t long_param = 0);
 
-            int wake_on_boot_ = 0; // != 0 wakes car on device boot
+            int wake_on_boot_                     = 0; // != 0 wakes car on device boot
+            uint32_t last_closures_followup_poll_ = 0; // millis() of the last closures follow-up poll
 
             int writeBLE(const unsigned char *message_buffer, size_t message_length, esp_gatt_write_type_t write_type, esp_gatt_auth_req_t auth_req);
             inline void pop_command_and_tidy_up ()
@@ -718,9 +720,11 @@ namespace esphome
             select::Select  *seat_heater_rear_right_select_{nullptr};
             std::vector<unsigned char> ble_read_buffer_;
 
-            void initializeFlash();
-            void openNVSHandle();
-            void initializePrivateKey();
+            bool key_ready_ = false;
+            bool initializeFlash();
+            bool openNVSHandle();
+            int  initializePrivateKey();
+            int  generateAndStoreKey();
             void loadSessionInfo();
             void loadDomainSessionInfo(UniversalMessage_Domain domain);
         };
