@@ -3,7 +3,7 @@ substitutions:
   board: "esp32dev"   # defaults
   variant: "ESP32"
   flash_size: "4MB"
-  BLE_library: "https://github.com/PedroKTFC/tesla-ble.git#v2026.12.0"
+  BLE_library: "https://github.com/PedroKTFC/tesla-ble.git#v2026.12.1"
   tesla_ble_component: "github://PedroKTFC/esphome-tesla-ble"
   ble_presence_timeout: 30s
   ble_components: [tesla_ble_vehicle, tesla_ble_listener]
@@ -12,7 +12,7 @@ substitutions:
 esphome:
   project:
     name: PedroKTFC.esphome-tesla-ble
-    version: "2026.12.1"
+    version: "2026.12.2"
   name: ${device_name}
   name_add_mac_suffix: false
   friendly_name: ${friendly_name}
@@ -29,6 +29,7 @@ esp32:
     sdkconfig_options:
       CONFIG_MBEDTLS_PEM_WRITE_C: y
       CONFIG_MBEDTLS_PEM_PARSE_C: y
+      CONFIG_MBEDTLS_PSA_CRYPTO_C: y
 #  toolchain: platformio
 
 external_components:
