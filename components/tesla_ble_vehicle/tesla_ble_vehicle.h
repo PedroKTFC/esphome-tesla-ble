@@ -402,7 +402,7 @@ namespace esphome
             int sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction action, int param, uint64_t long_param = 0);
             int setClimateTemp (float temp_celsius);
             int sendSessionInfoRequest (UniversalMessage_Domain domain);
-            int sendVCSECInformationReques (void);
+            int sendVCSECInformationRequest (void);
             void enqueueVCSECInformationRequest (bool force = false);
 #ifdef BUILD_SCHEDULES
             int actions_setChargeSchedule (
