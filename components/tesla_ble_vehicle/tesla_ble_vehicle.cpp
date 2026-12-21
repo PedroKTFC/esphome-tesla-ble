@@ -979,7 +979,7 @@ ESP_LOGW (TAG, "Software update version: [%s]", software_update_version_.c_str()
       { // Only delay setting to Unknown if not zero
         if ((ble_disconnected_ == BleDisconnected) and ((millis() - ble_disconnected_time_) > ble_disconnected_min_time_))
         { // Only make sensors Unknown if ble disconnected continuously for the configured time
-          this->setUnknown (false);
+          this->setUnknown ();
           ble_disconnected_ = BleDisconnectedUnknownsSet;
         }
       }
@@ -2370,7 +2370,7 @@ ESP_LOGW(TAG, "Software update version false: %s", software_update_version_.c_st
         // set binary sensors to unknown
         if (ble_disconnected_min_time_ == 0)
         { // If delay time zero, then set Unknown on any disconnect however fleeting
-            this->setUnknown (false);
+            this->setUnknown ();
             ble_disconnected_ = BleDisconnectedUnknownsSet;
         }
         ble_disconnected_time_ = millis();
