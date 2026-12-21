@@ -320,7 +320,6 @@ namespace esphome
         };
 
         class TeslaBLEClimate;
-
         class TeslaBLEVehicle : public PollingComponent,
                                 public ble_client::BLEClientNode,
                                 public esphome::api::CustomAPIDevice
@@ -398,13 +397,13 @@ namespace esphome
             void publishBinaryClosureState (BinarySensorId sensor, VCSEC_ClosureState_E state);
             void placeAtFrontOfQueue (UniversalMessage_Domain domain, std::function<int()> execute, std::string execute_name, BLE_CarServer_VehicleAction action = BLE_CarServer_VehicleAction::DO_NOTHING);
     
-            int sendVCSECActionMessage(VCSEC_RKEAction_E action);
+            int sendVCSECActionMessage (VCSEC_RKEAction_E action);
             int sendVCSECClosureMoveRequestMessage (int moveWhat, VCSEC_ClosureMoveType_E moveType);
-            int sendCarServerVehicleActionMessage(BLE_CarServer_VehicleAction action, int param, uint64_t long_param = 0);
-            int setClimateTemp(float temp_celsius);
-            int sendSessionInfoRequest(UniversalMessage_Domain domain);
-            int sendVCSECInformationRequest(void);
-            void enqueueVCSECInformationRequest(bool force = false);
+            int sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction action, int param, uint64_t long_param = 0);
+            int setClimateTemp (float temp_celsius);
+            int sendSessionInfoRequest (UniversalMessage_Domain domain);
+            int sendVCSECInformationReques (void);
+            void enqueueVCSECInformationRequest (bool force = false);
 #ifdef BUILD_SCHEDULES
             int actions_setChargeSchedule (
                                            std::string id,
@@ -469,8 +468,7 @@ namespace esphome
                 return ACTION_SPECIFICS[static_cast<size_t>(action)];
             }
             // sensors
-            // set sensors to unknown (e.g. when vehicle is disconnected)
-            void setUnknown (bool has_state);
+            void setUnknown ();
             template<typename E>
             constexpr auto to_underlying (E e) noexcept
             {
