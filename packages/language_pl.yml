@@ -153,6 +153,10 @@ switch:
   - id: !extend wake_on_boot
     name: "Wybudź przy uruchomieniu"
 
+climate:
+  - id: !extend climate_car
+    name: "Klimatyzacja"
+
 lock:
   - id: !extend lock_car
     name: "Blokada pojazdu"
