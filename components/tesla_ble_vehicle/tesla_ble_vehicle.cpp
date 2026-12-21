@@ -592,8 +592,27 @@ ESP_LOGW (TAG, "Decode callback left, length decoded = %zu", length);
       {
         if (read_queue_message_.signedMessageStatus.operation_status == UniversalMessage_OperationStatus_E_OPERATIONSTATUS_ERROR)
         {
-          // reset authentication for domain
-          invalidateSession(read_queue_message_.from_destination.sub_destination.domain);
+          /*
+          *  Only refresh the session for session-related faults. Other faults (e.g. ERROR_RESPONSE_MTU_EXCEEDED when a navigation route is active) used to
+          *  invalidate a perfectly valid session and caused an endless "session invalid -> session info -> auth expired" loop.
+          */
+          const auto fault = read_queue_message_.signedMessageStatus.signed_message_fault;
+          if ((fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_INVALID_SIGNATURE)        ||
+              (fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_INVALID_TOKEN_OR_COUNTER) ||
+              (fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_INCORRECT_EPOCH)          ||
+              (fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_TIME_EXPIRED)             ||
+              (fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_REPEATED_COUNTER)         ||
+              (fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_UNKNOWN_KEY_ID))
+          {
+            // reset authentication for domain
+            invalidateSession (read_queue_message_.from_destination.sub_destination.domain);
+          }
+          else
+          {
+            ESP_LOGW(TAG, "[%s] %s (code %d) is not a session fault: keeping session, dropping command", request_uuid_hex, message_fault_to_string(fault), (int) fault);
+            if (!command_queue_.empty())
+              pop_command_and_tidy_up();
+          }
         }
       }
       if (read_queue_message_.which_payload == UniversalMessage_RoutableMessage_session_info_tag)
