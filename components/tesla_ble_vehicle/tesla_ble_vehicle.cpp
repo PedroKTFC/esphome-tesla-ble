@@ -22,29 +22,24 @@
 #include "tesla_ble_vehicle.h"
 #include "tesla_ble_climate.h"
 
-namespace esphome
+namespace esphome::tesla_ble_vehicle
 {
-  namespace tesla_ble_vehicle
-  {
-    static bool decode_software_update_version(pb_istream_t *stream, const pb_field_t *, void **arg)
+  static bool decode_software_update_version(pb_istream_t *stream, const pb_field_t *, void **arg)
     {
       auto *version = static_cast<std::string *>(*arg);
       size_t length = stream->bytes_left;
+ESP_LOGW (TAG, "Decode callback called, stream->bytes_left = %zu", length);
       if ((version == nullptr) || (length >= 64))
-      {
         return false;
-      }
-
       char buffer[64];
       if (!pb_read(stream, reinterpret_cast<pb_byte_t *>(buffer), length))
-      {
         return false;
-      }
       version->assign(buffer, length);
+ESP_LOGW (TAG, "Decode callback left, length decoded = %zu", length);
       return true;
     }
 
-    void TeslaBLEVehicle::dump_config()
+  void TeslaBLEVehicle::dump_config()
     {
       ESP_LOGCONFIG(TAG, "Tesla BLE Vehicle:");
       LOG_BINARY_SENSOR("  ", "Asleep Sensor", binary_sensors_[static_cast<size_t>(BinarySensorId::IsAsleep)]);
@@ -53,8 +48,7 @@ namespace esphome
     {
       ESP_LOGCONFIG(TAG, "Constructing Tesla BLE Vehicle component");
     }
-
-    void TeslaBLEVehicle::setup()
+  void TeslaBLEVehicle::setup()
     {
       ESP_LOGCONFIG(TAG, "Setting up TeslaBLEVehicle");
       this->service_uuid_ = espbt::ESPBTUUID::from_raw(SERVICE_UUID);
@@ -63,49 +57,54 @@ namespace esphome
       ble_disconnected_time_ = millis(); // Initialise disconnect time on startup
       ble_read_buffer_.reserve(MAX_BLE_MESSAGE_SIZE);
       schedules_json_.reserve(2048);
-
-      this->initializeFlash();
-      this->openNVSHandle();
-      this->initializePrivateKey();
-      this->loadSessionInfo();
+      if (!this->initializeFlash() || !this->openNVSHandle())
+      {
+        ESP_LOGE (TAG, "NVS unavailable, component disabled (stored data untouched)");
+        this->mark_failed();
+        return;
+      }
+      if (psa_crypto_init() != PSA_SUCCESS)
+      {
+        ESP_LOGE(TAG, "PSA crypto init failed");
+        this->mark_failed();
+        return;
+      }
+      key_ready_ = (this->initializePrivateKey() == 0);
+      if (key_ready_)
+        this->loadSessionInfo();
+      else
+      {
+        ESP_LOGE(TAG, "Private key unavailable - see log above, use regenerate_key");
+        this->status_set_error();
+      }
     }
-
-    void TeslaBLEVehicle::initializeFlash()
+  bool TeslaBLEVehicle::initializeFlash()
     {
       esp_err_t err = nvs_flash_init();
       if (err != ESP_OK)
-      {
         ESP_LOGE(TAG, "Failed to initialize flash: %s", esp_err_to_name(err));
-        esp_restart();
-      }
+      return (err == ESP_OK);
     }
-
-    void TeslaBLEVehicle::openNVSHandle()
+  bool TeslaBLEVehicle::openNVSHandle()
     {
       esp_err_t err = nvs_open("storage", NVS_READWRITE, &this->storage_handle_);
       if (err != ESP_OK)
-      {
         ESP_LOGE(TAG, "Failed to open NVS handle: %s", esp_err_to_name(err));
-        esp_restart();
-      }
+      return (err == ESP_OK);
     }
-
-    void TeslaBLEVehicle::initializePrivateKey()
+  int TeslaBLEVehicle::initializePrivateKey()
     {
-      if (nvs_initialize_private_key() != 0)
-      {
-        ESP_LOGE(TAG, "Failed to initialize private key");
-        esp_restart();
-      }
+      int rc = nvs_initialize_private_key();
+      if (rc != 0)
+        ESP_LOGE(TAG, "Failed to initialize private key (%d), stored key left untouched", rc);
+      return rc;
     }
-
-    void TeslaBLEVehicle::loadSessionInfo()
+  void TeslaBLEVehicle::loadSessionInfo()
     {
       loadDomainSessionInfo(UniversalMessage_Domain_DOMAIN_VEHICLE_SECURITY);
       loadDomainSessionInfo(UniversalMessage_Domain_DOMAIN_INFOTAINMENT);
     }
-
-    void TeslaBLEVehicle::loadDomainSessionInfo(UniversalMessage_Domain domain)
+  void TeslaBLEVehicle::loadDomainSessionInfo(UniversalMessage_Domain domain)
     {
       ESP_LOGCONFIG(TAG, "Loading %s session info from NVS..", domain_to_string(domain));
       Signatures_SessionInfo session_info = Signatures_SessionInfo_init_default;
@@ -114,14 +113,12 @@ namespace esphome
         ESP_LOGW(TAG, "Failed to load %s session info from NVS", domain_to_string(domain));
       }
     }
-
-    void TeslaBLEVehicle::process_command_queue()
+  void TeslaBLEVehicle::process_command_queue()
     {
       if (command_queue_.empty())
       {
         return;
       }
-
       BLECommand current_command = command_queue_.front();
       uint32_t now = millis();
       // Overall timeout check
@@ -405,6 +402,17 @@ namespace esphome
       case BLECommandState::WAITING_FOR_RESPONSE:
         if ((now - current_command.last_tx_at) > MAX_LATENCY)
         {
+          if (current_command.execute_name.rfind("move closure", 0) == 0)
+          {
+            /*
+            *   Resending a closure move while the closure is already moving makes the vehicle stop and restart it
+            *   (the boot visibly pauses). The VCSEC session was validated before sending, so assume it was accepted.
+            *   A VCSEC ERROR/WAIT status still triggers a retry.
+            */
+            ESP_LOGW(TAG, "[%s] No response received, not resending closure move", current_command.execute_name.c_str());
+            pop_command_and_tidy_up ();
+            return;
+          }
           ESP_LOGW(TAG, "[%s] Timed out while waiting for command response", current_command.execute_name.c_str());
           current_command.state = BLECommandState::READY; // Maybe retry if too many attempts haven't been tried
           this->ble_read_buffer_.clear();         // Clear anything that's been received
@@ -454,8 +462,7 @@ namespace esphome
       }
       command_queue_.front() = current_command; // Update the current (front) command
     }
-
-    void TeslaBLEVehicle::process_ble_write_queue()
+  void TeslaBLEVehicle::process_ble_write_queue()
     {
       if (this->ble_write_queue_.empty())
       {
@@ -475,8 +482,7 @@ namespace esphome
         this->ble_write_queue_.pop();
       }
     }
-
-    void TeslaBLEVehicle::process_ble_read_queue()
+  void TeslaBLEVehicle::process_ble_read_queue()
     {
       if (this->ble_read_queue_.empty())
       {
@@ -496,16 +502,13 @@ namespace esphome
         this->ble_read_queue_.pop();
         return;
       }
-
       // Append the new data
       ESP_LOGV(TAG, "BLE RX: Appending new data to read buffer");
       this->ble_read_buffer_.insert(this->ble_read_buffer_.end(), chunk_.buffer.begin(), chunk_.buffer.end());
       this->ble_read_queue_.pop();
-
       if (this->ble_read_buffer_.size() >= 2)
       {
         int message_length = (this->ble_read_buffer_.front() << 8) | this->ble_read_buffer_.at(1);
-
         if (this->ble_read_buffer_.size() >= 2 + message_length)
         {
           ESP_LOGD(TAG, "BLE RX: %s", format_hex(this->ble_read_buffer_.data(), this->ble_read_buffer_.size()).c_str());
@@ -532,29 +535,23 @@ namespace esphome
       ESP_LOGD(TAG, "BLE RX: Parsed UniversalMessage");
       // clear read buffer
       this->ble_read_buffer_.clear();         // This will set the size to 0
-
       response_queue_.emplace(read_queue_message_);
       return;
     }
-
-    void TeslaBLEVehicle::process_response_queue()
+  void TeslaBLEVehicle::process_response_queue()
     {
       if (response_queue_.empty())
       {
         return;
       }
-
       read_queue_message_ = response_queue_.front().message; //response.message;
       response_queue_.pop();
-
       //log_routable_message (TAG, &message);
-
       if (not read_queue_message_.has_from_destination)
       {
         ESP_LOGD(TAG, "[x] Dropping message with missing source");
         return;
       }
-
       if ((read_queue_message_.request_uuid.size != 0) && (read_queue_message_.request_uuid.size != 16))
       {
         ESP_LOGW(TAG, "[x] Dropping message with invalid request UUID length");
@@ -562,18 +559,16 @@ namespace esphome
       }
       std::string request_uuid_hex_string = format_hex(read_queue_message_.request_uuid.bytes, read_queue_message_.request_uuid.size);
       const char *request_uuid_hex = request_uuid_hex_string.c_str();
-
       if (not read_queue_message_.has_to_destination)
       {
         ESP_LOGW(TAG, "[%s] Dropping message with missing destination", request_uuid_hex);
         return;
       }
-
       switch (read_queue_message_.to_destination.which_sub_destination)
       {
         case UniversalMessage_Destination_domain_tag:
         {
-          ESP_LOGD(TAG, "[%s] Dropping message to %s", request_uuid_hex, domain_to_string(read_queue_message_.from_destination.sub_destination.domain));
+          ESP_LOGD(TAG, "[%s] Dropping message to %s", request_uuid_hex, domain_to_string(read_queue_message_.to_destination.sub_destination.domain));
           return;
         }
         case UniversalMessage_Destination_routing_address_tag:
@@ -588,7 +583,6 @@ namespace esphome
           return;
         }
       }
-
       if (read_queue_message_.to_destination.sub_destination.routing_address.size != 16)
       {
         ESP_LOGW(TAG, "[%s] Dropping message with invalid address length", request_uuid_hex);
@@ -602,7 +596,6 @@ namespace esphome
           invalidateSession(read_queue_message_.from_destination.sub_destination.domain);
         }
       }
-
       if (read_queue_message_.which_payload == UniversalMessage_RoutableMessage_session_info_tag)
       {
         int return_code = this->handleSessionInfoUpdate(read_queue_message_, read_queue_message_.from_destination.sub_destination.domain);
@@ -613,7 +606,6 @@ namespace esphome
         }
         ESP_LOGI(TAG, "[%s] Updated session info for %s", request_uuid_hex, domain_to_string(read_queue_message_.from_destination.sub_destination.domain));
       }
-
       if (read_queue_message_.has_signedMessageStatus)
       {
         ESP_LOGD(TAG, "Received signed message status from domain %s", domain_to_string(read_queue_message_.from_destination.sub_destination.domain));
@@ -634,13 +626,11 @@ namespace esphome
         }
         return;
       }
-
       if (read_queue_message_.which_payload == UniversalMessage_RoutableMessage_session_info_tag)
       {
         // log error and return if session info is present
         return;
       }
-
       log_routable_message(TAG, &read_queue_message_);
       switch (read_queue_message_.from_destination.which_sub_destination)
       {
@@ -659,14 +649,12 @@ namespace esphome
             return;
           }
           ESP_LOGD(TAG, "Parsed VCSEC message, which_sub_message = %i", vcsec_message.which_sub_message);
-
           switch (vcsec_message.which_sub_message)
           {
           case VCSEC_FromVCSECMessage_vehicleStatus_tag:
           {
             ESP_LOGD(TAG, "Received vehicle status");
             handleVCSECVehicleStatus(vcsec_message.sub_message.vehicleStatus);
-
             if (!command_queue_.empty())
             {
               BLECommand current_command = command_queue_.front();
@@ -706,7 +694,6 @@ namespace esphome
                     break;
                   }
                   break;
-
                 case BLECommandState::WAITING_FOR_RESPONSE:
                   if ((strcmp(current_command.execute_name.c_str(), "wake vehicle") == 0) ||
                       (strcmp(current_command.execute_name.c_str(), "data update") == 0))
@@ -796,6 +783,31 @@ namespace esphome
             ESP_LOGE(TAG, "  error: %s", generic_error_to_string(vcsec_message.sub_message.nominalError.genericError));
             break;
           }
+          case 0:
+          {
+            /*
+            *   An empty FromVCSECMessage is how the vehicle acknowledges a successful VCSEC command that has no
+            *   specific status to report (e.g. a ClosureMoveRequest), as in Tesla's vehicle-command. Treat it as
+            *   completion of a VCSEC command waiting for a response, otherwise the command times out and is resent.
+            */
+            if (!command_queue_.empty())
+            {
+              BLECommand current_command = command_queue_.front();
+              if ((current_command.domain == UniversalMessage_Domain_DOMAIN_VEHICLE_SECURITY) &&
+                  (current_command.state == BLECommandState::WAITING_FOR_RESPONSE))
+              {
+                ESP_LOGI(TAG, "[%s] Received empty VCSEC acknowledgement, command completed", current_command.execute_name.c_str());
+                command_queue_.pop();
+                if (current_command.execute_name.rfind("move closure", 0) == 0)
+                {
+                  enqueueVCSECInformationRequest(); // Report the new closure state straight away
+                }
+                return;
+              }
+            }
+            ESP_LOGD(TAG, "Received empty VCSEC message");
+            return;
+          }
           default:
           {
             // probably information request with public key
@@ -815,27 +827,32 @@ namespace esphome
           }
           break;
         }
-
         case UniversalMessage_Domain_DOMAIN_INFOTAINMENT:
         {
+          // Can't get here if read_queue_message_.has_signedMessageStatus is true because that would have been handled above
           UniversalMessage_MessageFault_E fault = UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE;
           // pb_decode in parsePayloadCarServerResponse sets the proper defaults so no need for preinitialisation
           // But if pb_decode ever changes may need to revisit
-          const bool is_software_update_state_response = !command_queue_.empty() &&
-              command_queue_.front().domain == UniversalMessage_Domain_DOMAIN_INFOTAINMENT &&
-              command_queue_.front().action == BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE;
+          const bool is_software_update_state_response = !command_queue_.empty() && (command_queue_.front().domain == UniversalMessage_Domain_DOMAIN_INFOTAINMENT) && (command_queue_.front().action == BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE);
+          auto &version_callback        = static_carserver_response_.response_msg.vehicleData.software_update_state.optional_version.version; // for readability
+          version_callback.funcs.decode = nullptr;
+          version_callback.arg          = nullptr;
           if (is_software_update_state_response)
           {
+ESP_LOGW (TAG, "is_software_update_state_response true");
             software_update_version_.clear();
-            static_carserver_response_.response_msg.vehicleData.software_update_state.optional_version.version.funcs.decode = decode_software_update_version;
-            static_carserver_response_.response_msg.vehicleData.software_update_state.optional_version.version.arg = &software_update_version_;
+            version_callback.funcs.decode = decode_software_update_version;
+            version_callback.arg          = &software_update_version_;
           }
-          int return_code = tesla_ble_client_->parsePayloadCarServerResponse(&read_queue_message_.payload.protobuf_message_as_bytes, &read_queue_message_.sub_sigData.signature_data, 1, fault, &static_carserver_response_);
+//          int return_code = tesla_ble_client_->parsePayloadCarServerResponse(&read_queue_message_.payload.protobuf_message_as_bytes, &read_queue_message_.sub_sigData.signature_data, 1, fault, &static_carserver_response_);
+          int return_code = tesla_ble_client_->parsePayloadCarServerResponse (&read_queue_message_.payload.protobuf_message_as_bytes, &read_queue_message_.sub_sigData.signature_data, read_queue_message_.which_sub_sigData, fault, &static_carserver_response_, read_queue_message_.flags);
           if (return_code != 0)
           {
             ESP_LOGE(TAG, "Failed to parse incoming message");
             return;
           }
+ESP_LOGW (TAG, "Has software update state: [%d]", static_carserver_response_.response_msg.vehicleData.has_software_update_state);
+ESP_LOGW (TAG, "Software update version: [%s]", software_update_version_.c_str());
           if (fault != UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE)
           {
             ESP_LOGW (TAG, "Parsed CarServer.Response but fault code was %s", message_fault_to_string(fault));
@@ -918,7 +935,6 @@ namespace esphome
         }
         break;
       }
-
       case UniversalMessage_Destination_routing_address_tag:
       {
         ESP_LOGD(TAG, "Received message from routing address");
@@ -932,17 +948,14 @@ namespace esphome
       break;
       }
     }
-
-    void TeslaBLEVehicle::loop()
+  void TeslaBLEVehicle::loop()
     {
-      if (this->node_state != espbt::ClientState::ESTABLISHED)
+      if (!key_ready_ || (this->node_state != espbt::ClientState::ESTABLISHED))
 //      if (ble_disconnected_ != BleConnected)
       {
         if (!command_queue_.empty())
-        {
           // clear command queue if not connected or on first boot (prevent restore value triggering commands)
           pop_command_and_tidy_up ();
-        }
         return;
       }
       process_ble_read_queue();
@@ -950,10 +963,14 @@ namespace esphome
       process_command_queue();
       process_ble_write_queue();
     }
-
-    void TeslaBLEVehicle::update()
+  void TeslaBLEVehicle::update()
     {
       ESP_LOGD(TAG, "Updating Tesla BLE Vehicle component, command queue size is %d ..", command_queue_.size());
+      if (!key_ready_)
+      {
+         ESP_LOGE (TAG, "No usable private key: use regenerate_key");
+         return;
+      }
       /*
       *   When the car departs, the node_state is no longer established so the main loop isn't entered and any timeouts in there
       *   are no longer available. Therefore have to handle disconnections outside of the main loop.
@@ -1090,8 +1107,7 @@ namespace esphome
         return;
       }
     }
-
-    int TeslaBLEVehicle::nvs_save_session_info(const Signatures_SessionInfo &session_info, const UniversalMessage_Domain domain)
+  int TeslaBLEVehicle::nvs_save_session_info(const Signatures_SessionInfo &session_info, const UniversalMessage_Domain domain)
     {
       ESP_LOGD(TAG, "Storing updated session info in NVS for domain %s", domain_to_string(domain));
       const char *nvs_key = (domain == UniversalMessage_Domain_DOMAIN_INFOTAINMENT) ? nvs_key_infotainment : nvs_key_vcsec;
@@ -1117,7 +1133,6 @@ namespace esphome
         ESP_LOGE(TAG, "Failed to set %s key in storage: %s", domain_to_string(domain), esp_err_to_name(err));
         return static_cast<int>(err);
       }
-
       // Commit the changes to NVS
       err = nvs_commit(this->storage_handle_);
       if (err != ESP_OK)
@@ -1129,17 +1144,14 @@ namespace esphome
       ESP_LOGD(TAG, "Successfully saved session info for domain %s", domain_to_string(domain));
       return 0;
     }
-
-    int TeslaBLEVehicle::nvs_load_session_info(Signatures_SessionInfo *session_info, const UniversalMessage_Domain domain)
+  int TeslaBLEVehicle::nvs_load_session_info(Signatures_SessionInfo *session_info, const UniversalMessage_Domain domain)
     {
       if (session_info == nullptr)
       {
         ESP_LOGE(TAG, "Invalid session_info pointer");
         return 1;
       }
-
       const std::string nvs_key = (domain == UniversalMessage_Domain_DOMAIN_INFOTAINMENT) ? nvs_key_infotainment : nvs_key_vcsec;
-
       size_t required_session_info_size = 0;
       esp_err_t err = nvs_get_blob(this->storage_handle_, nvs_key.c_str(), nullptr, &required_session_info_size);
       if (err != ESP_OK)
@@ -1147,7 +1159,6 @@ namespace esphome
         ESP_LOGE(TAG, "Failed to read %s key size from storage: %s", domain_to_string(domain), esp_err_to_name(err));
         return 1;
       }
-
       std::vector<uint8_t> session_info_protobuf(required_session_info_size);
       err = nvs_get_blob(this->storage_handle_, nvs_key.c_str(), session_info_protobuf.data(), &required_session_info_size);
       if (err != ESP_OK)
@@ -1155,86 +1166,90 @@ namespace esphome
         ESP_LOGE(TAG, "Failed to read %s key data from storage: %s", domain_to_string(domain), esp_err_to_name(err));
         return 1;
       }
-
       ESP_LOGI(TAG, "Loaded %s session info from NVS", domain_to_string(domain));
       ESP_LOGD(TAG, "Session info: %s", format_hex(session_info_protobuf.data(), required_session_info_size).c_str());
-
       pb_istream_t stream = pb_istream_from_buffer(session_info_protobuf.data(), required_session_info_size);
       if (!pb_decode(&stream, Signatures_SessionInfo_fields, session_info))
       {
         ESP_LOGE(TAG, "Failed to decode session info response: %s", PB_GET_ERROR(&stream));
         return 1;
       }
-
       log_session_info(TAG, session_info);
-
       auto session = tesla_ble_client_->getPeer(domain);
       session->updateSession(session_info);
-
       return 0;
     }
-
-    int TeslaBLEVehicle::nvs_initialize_private_key()
+  int TeslaBLEVehicle::generateAndStoreKey()
     {
-      size_t required_private_key_size = 0;
-      int err = nvs_get_blob(this->storage_handle_, "private_key", NULL, &required_private_key_size);
-      ESP_LOGD (TAG, "Required_private_key_size = %d", static_cast<int>(required_private_key_size));
+      int rc = tesla_ble_client_->createPrivateKey();
+      if (rc != 0)
+      {
+        ESP_LOGE(TAG, "Failed to create private key");
+        return rc;
+      }
+      unsigned char pem[PRIVATE_KEY_SIZE];
+      size_t pem_len = 0;
+      rc = tesla_ble_client_->getPrivateKey(pem, sizeof(pem), &pem_len);
+      if ((rc != 0) || (pem_len == 0))
+      {
+        ESP_LOGE(TAG, "Failed to export private key (%d)", rc);
+        return rc ? rc : 1;
+      }
+      // Prove the PEM can be read back before it replaces anything
+      rc = tesla_ble_client_->loadPrivateKey(pem, pem_len);
+      if (rc != 0)
+      {
+        ESP_LOGE(TAG, "New key failed round-trip check, not saved");
+        return rc;
+      }
+      esp_err_t err = nvs_set_blob(this->storage_handle_, "private_key", pem, pem_len);
+      if (err == ESP_OK)
+        err = nvs_commit(this->storage_handle_);
       if (err != ESP_OK)
       {
-        ESP_LOGW(TAG, "Failed read private key from storage: %s", esp_err_to_name(err));
+        ESP_LOGE(TAG, "Failed to save key: %s", esp_err_to_name(err));
+        return 1;
       }
-
-      if (required_private_key_size == 0)
-      {
-        int result_code = tesla_ble_client_->createPrivateKey();
-        if (result_code != 0)
-        {
-          ESP_LOGE(TAG, "Failed create private key");
-          return result_code;
-        }
-
-        unsigned char private_key_buffer[PRIVATE_KEY_SIZE];
-        size_t private_key_length = 0;
-        tesla_ble_client_->getPrivateKey(private_key_buffer, sizeof(private_key_buffer), &private_key_length);
-
-        esp_err_t err = nvs_set_blob(this->storage_handle_, "private_key", private_key_buffer, private_key_length);
-
-        err = nvs_commit(this->storage_handle_);
-        if (err != ESP_OK)
-        {
-          ESP_LOGE(TAG, "Failed commit storage: %s", esp_err_to_name(err));
-        }
-
-        ESP_LOGI(TAG, "Private key successfully created");
-      }
-      else
-      {
-        unsigned char private_key_buffer[required_private_key_size];
-        err = nvs_get_blob(this->storage_handle_, "private_key", private_key_buffer, &required_private_key_size);
-        if (err != ESP_OK)
-        {
-          ESP_LOGE(TAG, "Failed read private key from storage: %s", esp_err_to_name(err));
-          return 1;
-        }
-
-        int result_code = tesla_ble_client_->loadPrivateKey(private_key_buffer, required_private_key_size);
-        if (result_code != 0)
-        {
-          ESP_LOGE(TAG, "Failed load private key");
-          return result_code;
-        }
-
-        ESP_LOGI(TAG, "Private key loaded successfully");
-      }
+      // Old sessions are no longer valid with a new key, so clear them from NVS and the client
+      invalidateSession (UniversalMessage_Domain_DOMAIN_VEHICLE_SECURITY);
+      invalidateSession (UniversalMessage_Domain_DOMAIN_INFOTAINMENT);
+      nvs_erase_key (this->storage_handle_, nvs_key_vcsec);
+      nvs_erase_key (this->storage_handle_, nvs_key_infotainment);
+      nvs_commit (this->storage_handle_);
       return 0;
     }
-
-    void TeslaBLEVehicle::set_vin(const char *vin)
+  int TeslaBLEVehicle::nvs_initialize_private_key()
+    {
+      size_t size = 0;
+      esp_err_t err = nvs_get_blob(this->storage_handle_, "private_key", nullptr, &size);
+      if (err == ESP_ERR_NVS_NOT_FOUND)
+      {
+        ESP_LOGI(TAG, "No private key stored, creating one");
+        return generateAndStoreKey();
+      }
+      if (err != ESP_OK)
+      {
+        ESP_LOGE(TAG, "Could not read private key: %s", esp_err_to_name(err));
+        return 1;
+      }
+      if (size == 0)
+      {
+        ESP_LOGE(TAG, "Stored private key is empty, use regenerate_key");
+        return 1;
+      }
+      std::vector<unsigned char> buf(size);
+      err = nvs_get_blob(this->storage_handle_, "private_key", buf.data(), &size);
+      if (err != ESP_OK) { ESP_LOGE(TAG, "Failed read private key: %s", esp_err_to_name(err)); return 1; }
+      int rc = tesla_ble_client_->loadPrivateKey(buf.data(), size);
+      if (rc != 0) { ESP_LOGE(TAG, "Stored private key cannot be loaded"); return rc; }
+      ESP_LOGI(TAG, "Private key loaded successfully");
+      return 0;
+    }
+  void TeslaBLEVehicle::set_vin(const char *vin)
     {
       tesla_ble_client_->setVIN(vin);
     }
-
-    void TeslaBLEVehicle::load_polling_parameters (const int post_wake_poll_time, const int poll_data_period,
+  void TeslaBLEVehicle::load_polling_parameters (const int post_wake_poll_time, const int poll_data_period,
                                                    const int poll_asleep_period, const int poll_charging_period,
                                                    const int ble_disconnected_min_time, const int fast_poll_if_unlocked,
                                                    const int wake_on_boot, const int allow_setting_schedules)
@@ -1249,49 +1264,20 @@ namespace esphome
       wake_on_boot_ = wake_on_boot;
       allow_setting_schedules_ = allow_setting_schedules;
     }
-
-    void TeslaBLEVehicle::regenerateKey()
+  void TeslaBLEVehicle::regenerateKey()
     {
       ESP_LOGI(TAG, "Regenerating key");
-      int result_code = tesla_ble_client_->createPrivateKey();
-      if (result_code != 0)
+      key_ready_ = false;
+      if (generateAndStoreKey() != 0)
       {
-        ESP_LOGE(TAG, "Failed create private key");
+        ESP_LOGE(TAG, "Regenerate failed; stored key unchanged, reboot to reload it");
         return;
       }
-
-      unsigned char private_key_buffer[PRIVATE_KEY_SIZE];
-      size_t private_key_length = 0;
-      tesla_ble_client_->getPrivateKey(private_key_buffer, sizeof(private_key_buffer), &private_key_length);
-
-      esp_err_t err = nvs_flash_init();
-      if (err != ESP_OK)
-      {
-        ESP_LOGE(TAG, "Failed to initialize flash: %s", esp_err_to_name(err));
-      }
-
-      err = nvs_open("storage", NVS_READWRITE, &this->storage_handle_);
-      if (err != ESP_OK)
-      {
-        ESP_LOGE(TAG, "Failed to open NVS handle: %s", esp_err_to_name(err));
-      }
-
-      err = nvs_set_blob(this->storage_handle_, "private_key", private_key_buffer, private_key_length);
-      if (err != ESP_OK)
-      {
-        ESP_LOGE(TAG, "Failed commit storage: %s", esp_err_to_name(err));
-      }
-
-      err = nvs_commit(this->storage_handle_);
-      if (err != ESP_OK)
-      {
-        ESP_LOGE(TAG, "Failed commit storage: %s", esp_err_to_name(err));
-      }
-
+      key_ready_ = true;
+      this->status_clear_error();
       ESP_LOGI(TAG, "Private key successfully created");
     }
-
-    int TeslaBLEVehicle::startPair()
+  int TeslaBLEVehicle::startPair()
     {
       ESP_LOGI(TAG, "Starting pairing");
       ESP_LOGI(TAG, "Not authenticated yet, building whitelist message");
@@ -1307,7 +1293,6 @@ namespace esphome
         return return_code;
       }
       ESP_LOGV(TAG, "Whitelist message length: %d", whitelist_message_length);
-
       return_code = writeBLE(whitelist_message_buffer, whitelist_message_length, ESP_GATT_WRITE_TYPE_NO_RSP, ESP_GATT_AUTH_REQ_NONE);
       if (return_code != 0)
       {
@@ -1317,19 +1302,16 @@ namespace esphome
       ESP_LOGI(TAG, "Please tap your card on the reader now..");
       return 0;
     }
-
-    int TeslaBLEVehicle::sendSessionInfoRequest(UniversalMessage_Domain domain)
+  int TeslaBLEVehicle::sendSessionInfoRequest(UniversalMessage_Domain domain)
     {
       unsigned char message_buffer[UniversalMessage_RoutableMessage_size];
       size_t message_length = 0;
       int return_code = tesla_ble_client_->buildSessionInfoRequestMessage(domain, message_buffer, &message_length);
-
       if (return_code != 0)
       {
         ESP_LOGE(TAG, "Failed to build whitelist message");
         return return_code;
       }
-
       return_code = writeBLE(message_buffer, message_length, ESP_GATT_WRITE_TYPE_NO_RSP, ESP_GATT_AUTH_REQ_NONE);
       if (return_code != 0)
       {
@@ -1338,8 +1320,7 @@ namespace esphome
       }
       return 0;
     }
-
-    int TeslaBLEVehicle::writeBLE(
+  int TeslaBLEVehicle::writeBLE(
         const unsigned char *message_buffer, size_t message_length,
         esp_gatt_write_type_t write_type, esp_gatt_auth_req_t auth_req)
     {
@@ -1356,8 +1337,7 @@ namespace esphome
       ESP_LOGD(TAG, "BLE TX: Added to write queue.");
       return 0;
     }
-
-    int TeslaBLEVehicle::sendVCSECActionMessage(VCSEC_RKEAction_E action)
+  int TeslaBLEVehicle::sendVCSECActionMessage(VCSEC_RKEAction_E action)
     {
       ESP_LOGD(TAG, "Building sendVCSECActionMessage");
       size_t action_message_buffer_length = 0;
@@ -1372,7 +1352,6 @@ namespace esphome
         ESP_LOGE(TAG, "Failed to build action message");
         return return_code;
       }
-
       return_code = writeBLE(static_message_buffer_, action_message_buffer_length, ESP_GATT_WRITE_TYPE_NO_RSP, ESP_GATT_AUTH_REQ_NONE);
       if (return_code != 0)
       {
@@ -1381,8 +1360,7 @@ namespace esphome
       }
       return 0;
     }
-
-    int TeslaBLEVehicle::sendVCSECClosureMoveRequestMessage (int moveWhat, VCSEC_ClosureMoveType_E moveType)
+  int TeslaBLEVehicle::sendVCSECClosureMoveRequestMessage (int moveWhat, VCSEC_ClosureMoveType_E moveType)
     {
       ESP_LOGD(TAG, "Building sendVCSECClosureMoveRequestMessage");
       size_t action_message_buffer_length = 0;
@@ -1405,7 +1383,6 @@ namespace esphome
           ESP_LOGE (TAG, "Unhandled moveWhat requested %d", moveWhat);
           return 1;
       }
-
       int return_code = tesla_ble_client_->buildVCSECClosureMoveRequestMessage (closureMoveRequest, static_message_buffer_, &action_message_buffer_length);
       if (return_code != 0)
       {
@@ -1417,7 +1394,6 @@ namespace esphome
         ESP_LOGE (TAG, "Failed to build ClosureMoveRequest message");
         return return_code;
       }
-
       return_code = writeBLE(static_message_buffer_, action_message_buffer_length, ESP_GATT_WRITE_TYPE_NO_RSP, ESP_GATT_AUTH_REQ_NONE);
       if (return_code != 0)
       {
@@ -1426,8 +1402,7 @@ namespace esphome
       }
       return 0;
     }
-
-    void TeslaBLEVehicle::placeAtFrontOfQueue (UniversalMessage_Domain domain,
+  void TeslaBLEVehicle::placeAtFrontOfQueue (UniversalMessage_Domain domain,
                                                std::function<int()> execute,
                                                std::string execute_name,
                                                BLE_CarServer_VehicleAction action)
@@ -1452,7 +1427,6 @@ namespace esphome
         command_queue_.emplace (domain, execute, execute_name, action);
         return;
       }
-
       // Helper to identify whether a queued command is an action command (true) or a background poll (false)
       auto is_action_cmd = [this](const BLECommand &c) {
         // Infotainment VehicleActionMessage commands (e.g. climate, seat heaters, charging, etc.)
@@ -1469,22 +1443,17 @@ namespace esphome
           return true;
         return false;
       };
-
       size_t original_size = command_queue_.size();
       bool inserted = false;
-
       // Rotate all existing elements from front to back to preserve their relative order
       for (size_t i = 0; i < original_size; i++)
       {
         BLECommand moving_command = command_queue_.front();
         command_queue_.pop();
-
         /*
-        *   If we haven't inserted the new command yet, check if moving_command is the first
-        *   idle non-action command. (If a command at the front is already in progress, its
-        *   state != IDLE, so it stays ahead of the new command to finish executing.)
-        *   Any existing action commands will have is_action_cmd() == true and will also stay
-        *   ahead of the new command.
+        *   If we haven't inserted the new command yet, check if moving_command is the first idle non-action command. (If a command
+        *   at the front is already in progress, its state != IDLE, so it stays ahead of the new command to finish executing.)
+        *   Any existing action commands will have is_action_cmd() == true and will also stay ahead of the new command.
         */
         if (!inserted && (moving_command.state == BLECommandState::IDLE) && !is_action_cmd(moving_command))
         {
@@ -1492,23 +1461,19 @@ namespace esphome
           command_queue_.emplace (domain, execute, execute_name, action);
           inserted = true;
         }
-
         // Re-push the existing command to the back as part of the full queue rotation
         command_queue_.push(moving_command);
       }
-
       /*
-      *   If the queue only contained action commands (or an in-progress command with no idle
-      *   non-action commands behind it), we won't have found a non-action command to insert
-      *   before, so append the new action command at the back (behind all existing actions).
+      *   If the queue only contained action commands (or an in-progress command with no idle non-action commands behind it), we 
+      *   won't find a non-action command to insert before, so append the new action command at the back (behind existing actions).
       */
       if (!inserted)
       {
         command_queue_.emplace (domain, execute, execute_name, action);
       }
     }
-
-    int TeslaBLEVehicle::wakeVehicle()
+  int TeslaBLEVehicle::wakeVehicle()
     {
       ESP_LOGI(TAG, "Waking vehicle");
       if (binary_sensors_[static_cast<size_t>(BinarySensorId::IsAsleep)]->state == false)
@@ -1532,8 +1497,7 @@ namespace esphome
           "wake vehicle");
       return 0;
     }
-
-    int TeslaBLEVehicle::lockVehicle (VCSEC_RKEAction_E lock)
+  int TeslaBLEVehicle::lockVehicle (VCSEC_RKEAction_E lock)
     {
       static std:: string lock_command;
       // enqueue command
@@ -1564,8 +1528,87 @@ namespace esphome
         lock_command);
       return 0;
     }
-
-    int TeslaBLEVehicle::sendVCSECInformationRequest()
+  void TeslaBLEVehicle::publishBinaryClosureState (BinarySensorId sensor, VCSEC_ClosureState_E state)
+    {
+      switch (state)
+      {
+        case VCSEC_ClosureState_E_CLOSURESTATE_CLOSED:
+          publishSensor (sensor, false);
+          break;
+        case VCSEC_ClosureState_E_CLOSURESTATE_OPEN:
+        case VCSEC_ClosureState_E_CLOSURESTATE_AJAR:
+        case VCSEC_ClosureState_E_CLOSURESTATE_OPENING:
+        case VCSEC_ClosureState_E_CLOSURESTATE_CLOSING:
+        case VCSEC_ClosureState_E_CLOSURESTATE_FAILED_UNLATCH:
+          publishSensor (sensor, true);
+          break;
+        case VCSEC_ClosureState_E_CLOSURESTATE_UNKNOWN:
+        default:
+          break; // Leave the last known state
+      }
+    }
+  int TeslaBLEVehicle::moveClosure (int moveWhat, VCSEC_ClosureMoveType_E moveType)
+    /*
+    *   Queues a VCSEC ClosureMoveRequest (trunk, frunk, charge port, driver door) instead of writing it straight to BLE. Using the
+    *   command queue means the VCSEC session is validated/refreshed before sending and the command is retried on a VCSEC ERROR/WAIT
+    *   status or timeout. Without this, the first request after a session has gone stale (eg the car is asleep) is silently dropped.
+    */
+    {
+      const char *what;
+      switch (moveWhat)
+      {
+        case VCSEC_ClosureMoveRequest_rearTrunk_tag:
+          what = "rear trunk";
+          break;
+        case VCSEC_ClosureMoveRequest_frontTrunk_tag:
+          what = "front trunk";
+          break;
+        case VCSEC_ClosureMoveRequest_chargePort_tag:
+          what = "charge port";
+          break;
+        case VCSEC_ClosureMoveRequest_frontDriverDoor_tag:
+          what = "driver door";
+          break;
+        default:
+          ESP_LOGE (TAG, "Invalid closure move request %d", moveWhat);
+          return -1;
+      }
+      const char *how;
+      switch (moveType)
+      {
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN:
+          how = "open";
+          break;
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_CLOSE:
+          how = "close";
+          break;
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_MOVE:
+          how = "move";
+          break;
+        case VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_STOP:
+          how = "stop";
+          break;
+        default:
+          how = "none";
+          break;
+      }
+      std::string command_name = std::string ("move closure ") + what + " " + how;
+      ESP_LOGI (TAG, "Adding %s command to queue", command_name.c_str());
+      placeAtFrontOfQueue (UniversalMessage_Domain_DOMAIN_VEHICLE_SECURITY,
+        [this, moveWhat, moveType]()
+        {
+          int return_code = this->sendVCSECClosureMoveRequestMessage (moveWhat, moveType);
+          if (return_code != 0)
+          {
+            ESP_LOGE (TAG, "Failed to send closure move request");
+            return return_code;
+          }
+          return 0;
+        },
+        command_name);
+      return 0;
+    }
+  int TeslaBLEVehicle::sendVCSECInformationRequest()
     {
       ESP_LOGD(TAG, "Building sendVCSECInformationRequest");
       size_t message_length = 0;
@@ -1584,8 +1627,7 @@ namespace esphome
       }
       return 0;
     }
-
-    void TeslaBLEVehicle::enqueueVCSECInformationRequest(bool force)
+  void TeslaBLEVehicle::enqueueVCSECInformationRequest(bool force)
     {
       ESP_LOGD(TAG, "Enqueueing VCSECInformationRequest");
       std::string action_str = "data update";
@@ -1705,8 +1747,7 @@ namespace esphome
       }
       return 0;
     }
-
-    int TeslaBLEVehicle::handleSessionInfoUpdate(const UniversalMessage_RoutableMessage& message, UniversalMessage_Domain domain)
+  int TeslaBLEVehicle::handleSessionInfoUpdate(const UniversalMessage_RoutableMessage& message, UniversalMessage_Domain domain)
     {
       const char* domain_str = domain_to_string(domain);
       ESP_LOGD(TAG, "Received session info update from domain %s", domain_str);
@@ -1782,8 +1823,7 @@ namespace esphome
       }
       return 0;
     }
-
-    void TeslaBLEVehicle::invalidateSession(UniversalMessage_Domain domain)
+  void TeslaBLEVehicle::invalidateSession(UniversalMessage_Domain domain)
     {
       auto session = tesla_ble_client_->getPeer(domain);
       session->setIsValid(false);
@@ -1815,8 +1855,7 @@ namespace esphome
         }
       }
     }
-
-    int TeslaBLEVehicle::handleInfoCarServerResponse (const CarServer_Response& carserver_response)
+  int TeslaBLEVehicle::handleInfoCarServerResponse (const CarServer_Response& carserver_response)
     {
       const auto publish_which_sensor = [this](bool present, auto entity,
                                      auto value_func, const char *description)
@@ -1824,26 +1863,18 @@ namespace esphome
         if constexpr (std::is_pointer_v<decltype(entity)>)
         {
           // Direct ESPHome entity pointer (switch or select)
-          if (present && entity != nullptr)
-          {
+          if (present && (entity != nullptr))
             entity->publish_state(value_func());
-          }
           else
-          {
             ESP_LOGI(TAG, "No data to set %s", description);
-          }
         }
         else
         {
           // Existing sensor ID handling
           if (present)
-          {
             this->publishSensor(entity, value_func());
-          }
           else
-          {
             ESP_LOGI(TAG, "No data to set %s", description);
-          }
         }
       };
       switch (carserver_response.which_response_msg)
@@ -1914,6 +1945,8 @@ namespace esphome
                                   [&]() {return lookup_charging_state(charging_state_raw_);}, "charging state");
             publish_which_sensor (charge_state.has_charge_port_latch, TextSensorId::ChargePortLatchState,
                                   [&]() {return lookup_charge_port_latch_state (charge_state.charge_port_latch.which_type);}, "charge port latch");
+            publish_which_sensor (charge_state.which_optional_charge_port_door_open, BinarySensorId::IsChargeFlapOpen,
+                                  [&]() {return charge_state.optional_charge_port_door_open.charge_port_door_open;}, "charge flap");
             publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
           }
           else if (carserver_response.response_msg.vehicleData.has_drive_state)
@@ -2041,7 +2074,6 @@ namespace esphome
             const auto &software_update = carserver_response.response_msg.vehicleData.software_update_state;
             const char *status = "Unknown";
             bool update_available = false;
-
             if (software_update.has_status)
             {
               switch (software_update.status.which_type)
@@ -2078,10 +2110,12 @@ namespace esphome
             if (software_update.which_optional_version)
             {
               publishSensor (TextSensorId::SoftwareUpdateVersion, (software_update_version_.empty() ? "Unknown" : software_update_version_));
+ESP_LOGW(TAG, "Software update version true: %s", software_update_version_.c_str());
             }
             else
             {
               publishSensor (TextSensorId::SoftwareUpdateVersion, "Unknown");
+ESP_LOGW(TAG, "Software update version false: %s", software_update_version_.c_str());
             }
             publishSensor (NumericSensorId::SoftwareUpdateDownloadProgress, ((update_available && software_update.which_optional_download_perc) ? software_update.optional_download_perc.download_perc : NAN));
             publishSensor (NumericSensorId::SoftwareUpdateInstallProgress, ((update_available && software_update.which_optional_install_perc) ? software_update.optional_install_perc.install_perc : NAN));
@@ -2189,8 +2223,7 @@ namespace esphome
       }
       return 0;
     }
-
-    int TeslaBLEVehicle::handleVCSECVehicleStatus(VCSEC_VehicleStatus vehicleStatus)
+  int TeslaBLEVehicle::handleVCSECVehicleStatus (const VCSEC_VehicleStatus &vehicleStatus)
     {
       if (infotainment_state_unknown_)
       { // Infotainment sensors are Unknown but VCSEC data is arriving and car must be present so likely connection dropped and recovered.
@@ -2213,7 +2246,7 @@ namespace esphome
           break;
         case VCSEC_VehicleSleepStatus_E_VEHICLE_SLEEP_STATUS_UNKNOWN:
         default:
-          publishSensor (BinarySensorId::IsAsleep, NAN);
+          publishUnknown (BinarySensorId::IsAsleep);
           break;
       } // switch vehicleSleepStatus
       switch (vehicleStatus.userPresence)
@@ -2226,7 +2259,7 @@ namespace esphome
           break;
         case VCSEC_UserPresence_E_VEHICLE_USER_PRESENCE_UNKNOWN:
         default:
-          publishSensor (BinarySensorId::IsUserPresent, NAN);
+          publishUnknown (BinarySensorId::IsUserPresent);
           break;
       } // switch userPresence
       switch (vehicleStatus.vehicleLockState)
@@ -2240,7 +2273,7 @@ namespace esphome
           publishSensor (BinarySensorId::IsUnlocked, false);
           break;
         default:
-          publishSensor (BinarySensorId::IsUnlocked, NAN);
+          publishUnknown (BinarySensorId::IsUnlocked);
           break;
       } // switch vehicleLockState
       if (vehicleStatus.has_closureStatuses)
@@ -2254,19 +2287,59 @@ namespace esphome
             publishSensor (BinarySensorId::IsChargeFlapOpen, false);
             break;
           default:
+            publishBinaryClosureState (BinarySensorId::IsChargeFlapOpen, vehicleStatus.closureStatuses.chargePort);
             break;
         } // switch chargePort
+        /*
+        *   VCSEC reports boot and frunk states with every status poll (also while asleep), so use it instead of  waiting for the
+        *   much less frequent INFOTAINMENT closures poll. Thus Boot/Frunk covers update within seconds of being opened or closed.
+        */
+        publishBinaryClosureState (BinarySensorId::IsBootOpen, vehicleStatus.closureStatuses.rearTrunk);
+        publishBinaryClosureState (BinarySensorId::IsFrunkOpen, vehicleStatus.closureStatuses.frontTrunk);
         publishSensor (TextSensorId::FrontDriverDoorClosureState,    lookup_closure_state (vehicleStatus.closureStatuses.frontDriverDoor));
         publishSensor (TextSensorId::FrontPassengerDoorClosureState, lookup_closure_state (vehicleStatus.closureStatuses.frontPassengerDoor));
-        publishSensor (TextSensorId::RearDriverDoorClosureState,     lookup_closure_state (vehicleStatus.closureStatuses.frontPassengerDoor));
+        publishSensor (TextSensorId::RearDriverDoorClosureState,     lookup_closure_state (vehicleStatus.closureStatuses.rearDriverDoor));
         publishSensor (TextSensorId::RearPassengerDoorClosureState,  lookup_closure_state (vehicleStatus.closureStatuses.rearPassengerDoor));
         publishSensor (TextSensorId::FrontTrunkClosureState,         lookup_closure_state (vehicleStatus.closureStatuses.frontTrunk));
         publishSensor (TextSensorId::RearTrunkClosureState,          lookup_closure_state (vehicleStatus.closureStatuses.rearTrunk));
       }
+      else
+      {
+        /*
+        *   The car only includes closureStatuses while unlocked, and closing the boot usually locks the car, so the final CLOSED
+        *   state never arrives via VCSEC. The car refuses to lock while a door, the boot or frunk is open, so a locked car means
+        *   both are closed: report it straight away. While awake, confirm it (or, if still unlocked, find out) by asking for the
+        *   closures state - a 'get', so it never wakes the car - at most once per CLOSURES_FOLLOWUP_POLL_PERIOD.
+        */
+        auto *boot = binary_sensors_[static_cast<size_t>(BinarySensorId::IsBootOpen)];
+        auto *frunk = binary_sensors_[static_cast<size_t>(BinarySensorId::IsFrunkOpen)];
+        bool believed_open = (((boot != nullptr)   && boot->has_state()  && boot->state) || 
+                              ((frunk != nullptr)  && frunk->has_state() && frunk->state));
+        bool locked = (vehicleStatus.vehicleLockState == VCSEC_VehicleLockState_E_VEHICLELOCKSTATE_LOCKED) ||
+                      (vehicleStatus.vehicleLockState == VCSEC_VehicleLockState_E_VEHICLELOCKSTATE_INTERNAL_LOCKED);
+        if (locked)
+        { // Everything must be closed
+          publishSensor (BinarySensorId::IsBootOpen,                   false);
+          publishSensor (BinarySensorId::IsFrunkOpen,                  false);
+          publishSensor (TextSensorId::FrontDriverDoorClosureState,    lookup_closure_state (VCSEC_ClosureState_E_CLOSURESTATE_CLOSED));
+          publishSensor (TextSensorId::FrontPassengerDoorClosureState, lookup_closure_state (VCSEC_ClosureState_E_CLOSURESTATE_CLOSED));
+          publishSensor (TextSensorId::RearDriverDoorClosureState,     lookup_closure_state (VCSEC_ClosureState_E_CLOSURESTATE_CLOSED));
+          publishSensor (TextSensorId::RearPassengerDoorClosureState,  lookup_closure_state (VCSEC_ClosureState_E_CLOSURESTATE_CLOSED));
+          publishSensor (TextSensorId::FrontTrunkClosureState,         lookup_closure_state (VCSEC_ClosureState_E_CLOSURESTATE_CLOSED));
+          publishSensor (TextSensorId::RearTrunkClosureState,          lookup_closure_state (VCSEC_ClosureState_E_CLOSURESTATE_CLOSED));
+        }
+        uint32_t now = millis();
+        if (believed_open && (vehicleStatus.vehicleSleepStatus == VCSEC_VehicleSleepStatus_E_VEHICLE_SLEEP_STATUS_AWAKE) &&
+            ((now - last_closures_followup_poll_) > CLOSURES_FOLLOWUP_POLL_PERIOD))
+        {
+          last_closures_followup_poll_ = now;
+          ESP_LOGD(TAG, "Closure state not reported by VCSEC while a closure was open (locked=%d), polling INFOTAINMENT closures state", locked);
+          sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_CLOSURES_STATE, 0);
+        }
+      }
       return 0;
     }
-
-    void TeslaBLEVehicle::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if,
+  void TeslaBLEVehicle::gattc_event_handler(esp_gattc_cb_event_t event, esp_gatt_if_t gattc_if,
                                               esp_ble_gattc_cb_param_t *param)
     {
       ESP_LOGV(TAG, "GATTC event %d", event);
@@ -2305,8 +2378,8 @@ namespace esphome
       }
       case ESP_GATTC_CLOSE_EVT:
       {
+// Consider clearing ble_read_buffer_ & the read, write & response queues so a half-received message or queued chunks from the old connection can't be used on the next connection. But the BLE library should do some anyway so shouldn't be necessary.
         ESP_LOGW(TAG, "BLE connection closed!");
-
         ble_disconnected_ = BleDisconnected;
         // set binary sensors to unknown
         if (ble_disconnected_min_time_ == 0)
@@ -2315,7 +2388,6 @@ namespace esphome
             ble_disconnected_ = BleDisconnectedUnknownsSet;
         }
         ble_disconnected_time_ = millis();
-
         this->status_set_warning("BLE connection closed");
         break;
       }
@@ -2336,14 +2408,12 @@ namespace esphome
           break;
         }
         this->read_handle_ = readChar->handle;
-
         auto reg_status = esp_ble_gattc_register_for_notify(this->parent()->get_gattc_if(), this->parent()->get_remote_bda(), readChar->handle);
         if (reg_status)
         {
           ESP_LOGW(TAG, "esp_ble_gattc_register_for_notify failed, status=%d", reg_status);
           break;
         }
-
         auto *writeChar = this->parent()->get_characteristic(this->service_uuid_, this->write_uuid_);
         if (writeChar == nullptr)
         {
@@ -2351,7 +2421,6 @@ namespace esphome
           break;
         }
         this->write_handle_ = writeChar->handle;
-
         ESP_LOGD(TAG, "Successfully set read and write char handle");
         break;
       }
@@ -2384,7 +2453,10 @@ namespace esphome
         ble_disconnected_ = BleConnected;
         number_updates_since_connection_ = 0; //Reset update loop counter
         publishSensor (NumericSensorId::BleDisconnectedTime, 0);
-        unsigned char private_key_buffer[PRIVATE_KEY_SIZE];
+        if (!key_ready_)
+          ESP_LOGE (TAG, "Connected, but no usable private key (use regenerate_key)");
+        break;
+/*        unsigned char private_key_buffer[PRIVATE_KEY_SIZE];
         size_t private_key_length = 0;
         int return_code = tesla_ble_client_->getPrivateKey(private_key_buffer, sizeof(private_key_buffer), &private_key_length);
         if (return_code != 0)
@@ -2402,7 +2474,7 @@ namespace esphome
         }
         ESP_LOGD(TAG, "Loaded public key");
         break;
-      }
+*/      }
       case ESP_GATTC_WRITE_DESCR_EVT:
       {
         if (param->write.conn_id != this->parent()->get_conn_id())
@@ -2441,5 +2513,4 @@ namespace esphome
         break;
       }
     }
-  } // namespace tesla_ble_vehicle
-} // namespace esphome
+} // namespace esphome::tesla_ble_vehicle

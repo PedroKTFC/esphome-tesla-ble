@@ -249,7 +249,6 @@ tesla_ble_vehicle:
     id: rear_trunk_closure_state
     name: "Rear trunk closure state"
     disabled_by_default: true
-
 button:
   - platform: template
     id: ble_pair
@@ -258,43 +257,37 @@ button:
     on_press:
       - lambda: id(tesla_ble_vehicle_id)->startPair();
     entity_category: diagnostic
-
   - platform: template
     id: btn_wake_up
     name: Wake up
     icon: mdi:sleep-off
     on_press:
     - lambda: id(tesla_ble_vehicle_id)->wakeVehicle();
-
   - platform: template
     id: btn_flash_light
     name: Flash light
     icon: mdi:car-light-high
     on_press:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::FLASH_LIGHT, 0);
-
   - platform: template
     id: btn_sound_horn
     name: Sound horn
     icon: mdi:bugle
     on_press:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::SOUND_HORN, 0);
-
   - platform: template
     id: btn_unlock_charge_port
     name: Unlock charge port
     icon: mdi:ev-plug-ccs2
     on_press:
-      - lambda: id(tesla_ble_vehicle_id)->sendVCSECClosureMoveRequestMessage (VCSEC_ClosureMoveRequest_chargePort_tag, VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN);
-
+      - lambda: id(tesla_ble_vehicle_id)->moveClosure (VCSEC_ClosureMoveRequest_chargePort_tag, VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN);
   - platform: template
     id: btn_unlatch_driver_door
     name: Unlatch driver door
     icon: mdi:car-door
     on_press:
-      - lambda: id(tesla_ble_vehicle_id)->sendVCSECClosureMoveRequestMessage (VCSEC_ClosureMoveRequest_frontDriverDoor_tag, VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN);
+      - lambda: id(tesla_ble_vehicle_id)->moveClosure (VCSEC_ClosureMoveRequest_frontDriverDoor_tag, VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN);
     disabled_by_default: true
-
   - platform: template
     id: btn_media_play
     name: Media play⁄pause # Normal / is not allowed here so use alternative fraction symbol
@@ -302,7 +295,6 @@ button:
     on_press:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::MEDIA_PLAY, 0);
     disabled_by_default: true
-
   - platform: template
     id: btn_media_next_track
     name: Media next track
@@ -310,7 +302,6 @@ button:
     on_press:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::MEDIA_NEXT_TRACK, 0);
     disabled_by_default: true
-
   - platform: template
     id: btn_media_previous_track
     name: Media previous track
@@ -318,7 +309,6 @@ button:
     on_press:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::MEDIA_PREVIOUS_TRACK, 0);
     disabled_by_default: true
-
   - platform: template
     id: btn_regenerate_key
     name: Regenerate key
@@ -327,7 +317,6 @@ button:
       - lambda: id(tesla_ble_vehicle_id)->regenerateKey();
     entity_category: diagnostic
     disabled_by_default: true
-
   - platform: template
     id: btn_force_data_update
     name: Force data update
@@ -335,7 +324,6 @@ button:
     on_press:
       - lambda: id(tesla_ble_vehicle_id)->enqueueVCSECInformationRequest(true);
     entity_category: diagnostic
-
 sensor:
   - platform: ble_client
     type: rssi
@@ -345,7 +333,6 @@ sensor:
     icon: mdi:bluetooth
     update_interval: 60s
     entity_category: diagnostic
-
   - platform: template
     name: "Charge power calculated"
     id: charge_power_calculated
@@ -361,7 +348,6 @@ sensor:
         float voltage = id(charge_voltage).state;
         float current = id(charge_current).state;
         float phases = id(charger_phases).state;
-        
         // Avoids multiplication by NaN or invalid values
         if (!std::isnan(voltage) && !std::isnan(current) && !std::isnan(phases)) {
           return voltage * current * phases;
@@ -369,7 +355,6 @@ sensor:
       }
       // Returns NAN if one or more of the three sensors for the calculation is nan
       return NAN;
-
 switch:
   - platform: template
     id: sw_charger
@@ -392,7 +377,6 @@ switch:
     turn_off_action: 
       - lambda: |-
           id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_CHARGING_SWITCH, 0);
-
   - platform: template
     id: sw_sentry_mode
     name: "Sentry mode"
@@ -422,7 +406,6 @@ switch:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_HVAC_SWITCH, 1);
     turn_off_action:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_HVAC_SWITCH, 0);
-
   - platform: template
     id: sw_steering_wheel_heat
     name: "Steering wheel heat"
@@ -434,7 +417,6 @@ switch:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_HVAC_STEERING_HEATER_SWITCH, 1);
     turn_off_action:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_HVAC_STEERING_HEATER_SWITCH, 0);
-  
   - platform: template
     id: sw_low_power_mode
     name: "Low power mode"
@@ -447,7 +429,6 @@ switch:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_LOW_POWER_MODE_SWITCH, 1);
     turn_off_action:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_LOW_POWER_MODE_SWITCH, 0);
-  
   - platform: template
     id: sw_keep_accessory_power_on
     name: "Keep accessorry power on"
@@ -481,7 +462,6 @@ switch:
       - lambda: |-
           id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::DEFROST_CAR, 0);
 #          id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::GET_CLIMATE_STATE, 0);
-
   - platform: template
     id: fast_poll_if_unlocked
     name: "Fast poll if unlocked"
@@ -498,7 +478,6 @@ switch:
             - lambda: id(tesla_ble_vehicle_id)->fast_poll_if_unlocked_ = 1;
           else:
             - lambda: id(tesla_ble_vehicle_id)->fast_poll_if_unlocked_ = 0;
-
   - platform: template
     id: wake_on_boot
     name: "Wake on boot"
@@ -546,7 +525,6 @@ lock:
     lock_action:
       - lambda: |-
           id(tesla_ble_vehicle_id)->lockVehicle(VCSEC_RKEAction_E_RKE_ACTION_LOCK);
-
 cover:
   - platform: template
     id: cov_vent
@@ -566,7 +544,6 @@ cover:
     open_action:
       - lambda: |-
           id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_WINDOWS_SWITCH, 1);
-
   - platform: template
     id: cov_charge_port
     name: "Charge port"
@@ -581,10 +558,13 @@ cover:
       }
 #    restore_mode: RESTORE_DEFAULT_OFF
     open_action:
-      - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_OPEN_CHARGE_PORT_DOOR,1);
+      - lambda: |-
+          id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_OPEN_CHARGE_PORT_DOOR,1);
+          id(tesla_ble_vehicle_id)->enqueueVCSECInformationRequest (); // Force VCSEC information request otherwise may not be updated
     close_action:
-      - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_CLOSE_CHARGE_PORT_DOOR,1);
-  
+      - lambda: |-
+          id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_CLOSE_CHARGE_PORT_DOOR,1);
+          id(tesla_ble_vehicle_id)->enqueueVCSECInformationRequest (); // Force VCSEC information request otherwise may not be updated
   - platform: template
     id: cov_boot
     name: "Boot"
@@ -599,10 +579,9 @@ cover:
       }
 #    restore_mode: RESTORE_DEFAULT_OFF
     open_action:
-      - lambda: id(tesla_ble_vehicle_id)->sendVCSECClosureMoveRequestMessage (VCSEC_ClosureMoveRequest_rearTrunk_tag, VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN);
+      - lambda: id(tesla_ble_vehicle_id)->moveClosure (VCSEC_ClosureMoveRequest_rearTrunk_tag, VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN);
     close_action:
-      - lambda: id(tesla_ble_vehicle_id)->sendVCSECClosureMoveRequestMessage (VCSEC_ClosureMoveRequest_rearTrunk_tag, VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_CLOSE);
-
+      - lambda: id(tesla_ble_vehicle_id)->moveClosure (VCSEC_ClosureMoveRequest_rearTrunk_tag, VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_CLOSE);
   - platform: template
     id: cov_frunk
     name: "Frunk"
@@ -617,8 +596,7 @@ cover:
         return COVER_CLOSED;
       }
     open_action:
-      - lambda: id(tesla_ble_vehicle_id)->sendVCSECClosureMoveRequestMessage (VCSEC_ClosureMoveRequest_frontTrunk_tag, VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN);
-    
+      - lambda: id(tesla_ble_vehicle_id)->moveClosure (VCSEC_ClosureMoveRequest_frontTrunk_tag, VCSEC_ClosureMoveType_E_CLOSURE_MOVE_TYPE_OPEN);
 number:
   - platform: template
     name: "Charging amps"
@@ -682,7 +660,6 @@ number:
       }
       else return (0);
     disabled_by_default: true
-
   - platform: template
     id: post_wake_poll_time
     name: "Post wake poll time"
@@ -763,7 +740,6 @@ number:
     on_value:
       - lambda: |-
           id(tesla_ble_vehicle_id)->ble_disconnected_min_time_ = x * 1000;
-
 select:
   - platform: template
     name: "Cabin overheat protection"
