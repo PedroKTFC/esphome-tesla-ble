@@ -1649,8 +1649,7 @@ ESP_LOGW (TAG, "Software update version: [%s]", software_update_version_.c_str()
         return 0; },
           action_str);
     }
-
-    void TeslaBLEVehicle::setUnknown (bool has_state) // has_state is an anachronism
+    void TeslaBLEVehicle::setUnknown ()
     {
       for (auto* s : numeric_sensors_)
         if (s) s->publish_state(NAN);
@@ -1676,8 +1675,7 @@ ESP_LOGW (TAG, "Software update version: [%s]", software_update_version_.c_str()
         climate_->set_unknown();
       infotainment_state_unknown_ = true;
     }
-
-    int TeslaBLEVehicle::sendCarServerVehicleActionMessage(BLE_CarServer_VehicleAction action, int param, uint64_t long_param)
+  int TeslaBLEVehicle::sendCarServerVehicleActionMessage(BLE_CarServer_VehicleAction action, int param, uint64_t long_param)
     /*
     *   Causes the appropriate message to be built using the ACTION_SPECIFICS table.
     */
@@ -1997,24 +1995,16 @@ ESP_LOGW (TAG, "Software update version: [%s]", software_update_version_.c_str()
                                         }, "cabin overheat temperature");
             // Front left: Auto takes precedence over the numeric heater level.
             if (climate_state.which_optional_auto_seat_climate_left && climate_state.optional_auto_seat_climate_left.auto_seat_climate_left)
-            {
               publish_if (seat_heater_front_left_select_, "Auto");
-            }
             else
-            {
               publish_which_sensor (climate_state.which_optional_seat_heater_left, seat_heater_front_left_select_,
                                     [&]() {return lookup_seat_heater_level (climate_state.optional_seat_heater_left.seat_heater_left);}, "front left seat heater");
-            }
             // Front right: Auto takes precedence over the numeric heater level.
             if (climate_state.which_optional_auto_seat_climate_right && climate_state.optional_auto_seat_climate_right.auto_seat_climate_right)
-            {
               publish_if (seat_heater_front_right_select_, "Auto");
-            }
             else
-            {
               publish_which_sensor (climate_state.which_optional_seat_heater_right, seat_heater_front_right_select_,
                                     [&]() {return lookup_seat_heater_level (climate_state.optional_seat_heater_right.seat_heater_right);}, "front right seat heater");
-            }
             // Rear left
             publish_which_sensor (climate_state.which_optional_seat_heater_rear_left, seat_heater_rear_left_select_,
                                   [&]() {return lookup_seat_heater_level (climate_state.optional_seat_heater_rear_left.seat_heater_rear_left);}, "rear left seat heater");
@@ -2024,6 +2014,8 @@ ESP_LOGW (TAG, "Software update version: [%s]", software_update_version_.c_str()
             // Rear right
             publish_which_sensor (climate_state.which_optional_seat_heater_rear_right, seat_heater_rear_right_select_,
                                   [&]() {return lookup_seat_heater_level (climate_state.optional_seat_heater_rear_right.seat_heater_rear_right);}, "rear right seat heater");
+            if (climate_ != nullptr)
+              climate_->update_from_climate_state(climate_state);
 #ifdef BUILD_SCHEDULES
             // Absent means off: otherwise a sensor would stay on after the car stops reporting the flag
             // *** CHECK THIS IS VALID AND CAR DOESN'T ALWAYS INCLUDE STATE IN CLIMATE RESPONSES ***
@@ -2032,12 +2024,6 @@ ESP_LOGW (TAG, "Software update version: [%s]", software_update_version_.c_str()
             publishSensor (BinarySensorId::IsPreconditioning,
                            climate_state.which_optional_is_preconditioning ? climate_state.optional_is_preconditioning.is_preconditioning : false);
 #endif // BUILD_SCHEDULES
-
-            if (climate_ != nullptr)
-            {
-              climate_->update_from_climate_state(climate_state);
-            }
-
             publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
           }
           else if (carserver_response.response_msg.vehicleData.has_closures_state)
