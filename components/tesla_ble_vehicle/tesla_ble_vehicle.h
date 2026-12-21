@@ -380,9 +380,9 @@ namespace esphome
             int nvs_load_session_info(Signatures_SessionInfo *session_info, const UniversalMessage_Domain domain);
             int nvs_initialize_private_key();
 
-            int handleInfoCarServerResponse (const CarServer_Response& carserver_response);
-            int handleSessionInfoUpdate(const UniversalMessage_RoutableMessage& message, UniversalMessage_Domain domain);
-            int handleVCSECVehicleStatus(VCSEC_VehicleStatus vehicleStatus);
+            int handleInfoCarServerResponse (const CarServer_Response &carserver_response);
+            int handleSessionInfoUpdate     (const UniversalMessage_RoutableMessage &message, UniversalMessage_Domain domain);
+            int handleVCSECVehicleStatus    (const VCSEC_VehicleStatus &vehicleStatus);
 
             int wakeVehicle(void);
             int lockVehicle (VCSEC_RKEAction_E lock);
@@ -510,6 +510,12 @@ namespace esphome
             inline void publishSensor (NumericSensorId id, float value) {
                 publish_if (numeric_sensors_[static_cast<size_t>(id)], value);
             }
+            inline void publishUnknown (BinarySensorId id)
+            {
+                auto *s = binary_sensors_[static_cast<size_t>(id)];
+                if (s != nullptr)
+                s->invalidate_state();
+            } 
             void set_binary_sensor (BinarySensorId id, binary_sensor::BinarySensor* s) {
                 binary_sensors_[static_cast<size_t>(id)] = s;
             }
