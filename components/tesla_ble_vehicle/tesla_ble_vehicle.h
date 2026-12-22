@@ -689,7 +689,6 @@ namespace esphome
             uint16_t write_handle_{0};
             pb_size_t charging_state_raw_ {CarServer_ChargeState_ChargingState_Unknown_tag}; // We need the raw state as the text could be translated
             std::string schedules_json_;
-            std::string software_update_version_;
 
             espbt::ESPBTUUID service_uuid_;
             espbt::ESPBTUUID read_uuid_;
