@@ -3,7 +3,7 @@ substitutions:
   board: "esp32dev"   # defaults
   variant: "ESP32"
   flash_size: "4MB"
-  BLE_library: "https://github.com/PedroKTFC/tesla-ble.git#v2026.12.1"
+  BLE_library: "https://github.com/PedroKTFC/tesla-ble.git#dev"
   tesla_ble_component: "github://PedroKTFC/esphome-tesla-ble"
   ble_presence_timeout: 30s
   ble_components: [tesla_ble_vehicle, tesla_ble_listener]
