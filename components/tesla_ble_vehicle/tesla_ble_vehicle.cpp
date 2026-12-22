@@ -24,21 +24,6 @@
 
 namespace esphome::tesla_ble_vehicle
 {
-  static bool decode_software_update_version(pb_istream_t *stream, const pb_field_t *, void **arg)
-    {
-      auto *version = static_cast<std::string *>(*arg);
-      size_t length = stream->bytes_left;
-ESP_LOGW (TAG, "Decode callback called, stream->bytes_left = %zu", length);
-      if ((version == nullptr) || (length >= 64))
-        return false;
-      char buffer[64];
-      if (!pb_read(stream, reinterpret_cast<pb_byte_t *>(buffer), length))
-        return false;
-      version->assign(buffer, length);
-ESP_LOGW (TAG, "Decode callback left, length decoded = %zu", length);
-      return true;
-    }
-
   void TeslaBLEVehicle::dump_config()
     {
       ESP_LOGCONFIG(TAG, "Tesla BLE Vehicle:");
@@ -852,17 +837,6 @@ ESP_LOGW (TAG, "Decode callback left, length decoded = %zu", length);
           UniversalMessage_MessageFault_E fault = UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE;
           // pb_decode in parsePayloadCarServerResponse sets the proper defaults so no need for preinitialisation
           // But if pb_decode ever changes may need to revisit
-          const bool is_software_update_state_response = !command_queue_.empty() && (command_queue_.front().domain == UniversalMessage_Domain_DOMAIN_INFOTAINMENT) && (command_queue_.front().action == BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE);
-          auto &version_callback        = static_carserver_response_.response_msg.vehicleData.software_update_state.optional_version.version; // for readability
-          version_callback.funcs.decode = nullptr;
-          version_callback.arg          = nullptr;
-          if (is_software_update_state_response)
-          {
-ESP_LOGW (TAG, "is_software_update_state_response true");
-            software_update_version_.clear();
-            version_callback.funcs.decode = decode_software_update_version;
-            version_callback.arg          = &software_update_version_;
-          }
 //          int return_code = tesla_ble_client_->parsePayloadCarServerResponse(&read_queue_message_.payload.protobuf_message_as_bytes, &read_queue_message_.sub_sigData.signature_data, 1, fault, &static_carserver_response_);
           int return_code = tesla_ble_client_->parsePayloadCarServerResponse (&read_queue_message_.payload.protobuf_message_as_bytes, &read_queue_message_.sub_sigData.signature_data, read_queue_message_.which_sub_sigData, fault, &static_carserver_response_, read_queue_message_.flags);
           if (return_code != 0)
@@ -870,13 +844,9 @@ ESP_LOGW (TAG, "is_software_update_state_response true");
             ESP_LOGE(TAG, "Failed to parse incoming message");
             return;
           }
-ESP_LOGW (TAG, "Has software update state: [%d]", static_carserver_response_.response_msg.vehicleData.has_software_update_state);
-ESP_LOGW (TAG, "Software update version: [%s]", software_update_version_.c_str());
           if (fault != UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE)
-          {
             ESP_LOGW (TAG, "Parsed CarServer.Response but fault code was %s", message_fault_to_string(fault));
-          }
-            //log_routable_message(TAG, &message);
+          //log_routable_message(TAG, &message);
           log_carserver_response(TAG, &static_carserver_response_);
           if (static_carserver_response_.has_actionStatus && !command_queue_.empty())
           {
@@ -2113,15 +2083,9 @@ ESP_LOGW (TAG, "Software update version: [%s]", software_update_version_.c_str()
             publishSensor (BinarySensorId::SoftwareUpdateAvailable, update_available);
             publishSensor (TextSensorId::SoftwareUpdateState, status);
             if (software_update.which_optional_version)
-            {
-              publishSensor (TextSensorId::SoftwareUpdateVersion, (software_update_version_.empty() ? "Unknown" : software_update_version_));
-ESP_LOGW(TAG, "Software update version true: %s", software_update_version_.c_str());
-            }
+              publishSensor (TextSensorId::SoftwareUpdateVersion, software_update.optional_version.version);
             else
-            {
               publishSensor (TextSensorId::SoftwareUpdateVersion, "Unknown");
-ESP_LOGW(TAG, "Software update version false: %s", software_update_version_.c_str());
-            }
             publishSensor (NumericSensorId::SoftwareUpdateDownloadProgress, ((update_available && software_update.which_optional_download_perc) ? software_update.optional_download_perc.download_perc : NAN));
             publishSensor (NumericSensorId::SoftwareUpdateInstallProgress, ((update_available && software_update.which_optional_install_perc) ? software_update.optional_install_perc.install_perc : NAN));
             publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
