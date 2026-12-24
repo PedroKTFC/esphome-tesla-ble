@@ -441,6 +441,7 @@ namespace esphome
             int actions_queueBuiltAction (BLE_CarServer_VehicleAction action, std::function<void(CarServer_VehicleAction&)> fill);
             int actions_buildCarServerGetVehicleDataMessage(pb_byte_t *output_buffer, size_t *output_length, int which_get);
             int actions_buildCarServerVehicleActionMessage (int32_t parameter, pb_byte_t *output_buffer, size_t *output_length, int which_tag, uint64_t long_param = 0);
+            void set_compression (const std::string &compression);
 
             int wake_on_boot_                     = 0; // != 0 wakes car on device boot
             uint32_t last_closures_followup_poll_ = 0; // millis() of the last closures follow-up poll
