@@ -61,6 +61,7 @@ packages:
   #    - packages/language_de.yml # Uncomment this to translate the entity names to your language. If yours is missing, submit a PR here!
   #    - packages/language_nl.yml # Uncomment this to translate the entity names to your language. If yours is missing, submit a PR here!
   #    - packages/language_fr.yml # Uncomment this to translate the entity names to your language. If yours is missing, submit a PR here!
+  #    - packages/language_pl.yml # Uncomment this to translate the entity names to your language. If yours is missing, submit a PR here!
 
 # The following shows how to change the name of a sensor and how to change any of the parameters.
 # tesla_ble_vehicle: # THIS LINE MUST BE UNCOMMENTED IF ANY OF THE CHANGES BELOW ARE WANTED
@@ -79,3 +80,4 @@ packages:
 #  poll_asleep_period: 60 # Period to poll for data when asleep (s)
 #  ble_disconnected_min_time: 300 # Minimum time BLE must be disconnected before sensors are Unknown (s)
 #  fast_poll_if_unlocked: 1 # if != 0, fast polls are enabled when unlocked
+#  ble_compression: none # Compression to use for messages between the car and board: "none" or "zlib"
