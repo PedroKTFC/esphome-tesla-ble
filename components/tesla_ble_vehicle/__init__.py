@@ -49,6 +49,7 @@ CONF_BLE_DISCONNECTED_MIN_TIME  = "ble_disconnected_min_time" # Minimum time BLE
 CONF_FAST_POLL_IF_UNLOCKED      = "fast_poll_if_unlocked" # if != 0, fast polls are enabled when unlocked
 CONF_WAKE_ON_BOOT               = "wake_on_boot" # != 0 wakes car on device boot
 CONF_ALLOW_SETTING_SCHEDULES    = "allow_setting_schedules" # if = 0 the set_charge_schedule action will reject all requests. MUST rebuild if changed
+CONF_COMPRESSION                = "ble_compression"
 CONF_CHARGER_SWITCH             = "charger_switch"
 CONF_DEFROST_SWITCH             = "defrost_switch"
 CONF_CABIN_OVERHEAT_PROTECTION  = "cabin_overheat_protection"
@@ -197,6 +198,7 @@ schema_dict = {
     cv.Optional(CONF_FAST_POLL_IF_UNLOCKED): cv.uint16_t,
     cv.Optional(CONF_WAKE_ON_BOOT): cv.uint16_t,
     cv.Optional(CONF_ALLOW_SETTING_SCHEDULES): cv.uint16_t,
+    cv.Optional(CONF_COMPRESSION, default="none"): cv.one_of("none", "zlib", lower=True),
 }
 
 schema_dict[cv.Optional(CONF_CHARGER_SWITCH)] = cv.use_id(switch.Switch)
@@ -225,6 +227,7 @@ async def to_code(config):
     await ble_client.register_ble_node(var, config)
 
     cg.add(var.set_vin(config[CONF_VIN]))
+    cg.add(var.set_compression(config[CONF_COMPRESSION]))
 
     cg.add(
         var.load_polling_parameters(
