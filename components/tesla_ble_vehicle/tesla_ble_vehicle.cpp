@@ -473,10 +473,8 @@ namespace esphome::tesla_ble_vehicle
       {
         return;
       }
-
       BLERXChunk chunk_ = this->ble_read_queue_.front();
       ESP_LOGV(TAG, "BLE RX chunk: %s", format_hex(chunk_.buffer.data(), chunk_.buffer.size()).c_str());
-
       // check we are not overflowing the buffer before appending data
       size_t buffer_len_post_append = chunk_.buffer.size() + this->ble_read_buffer_.size();
       if (buffer_len_post_append > MAX_BLE_MESSAGE_SIZE)
@@ -846,7 +844,7 @@ namespace esphome::tesla_ble_vehicle
           }
           if (fault != UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE)
             ESP_LOGW (TAG, "Parsed CarServer.Response but fault code was %s", message_fault_to_string(fault));
-          //log_routable_message(TAG, &message);
+            //log_routable_message(TAG, &message);
           log_carserver_response(TAG, &static_carserver_response_);
           if (static_carserver_response_.has_actionStatus && !command_queue_.empty())
           {
@@ -1238,7 +1236,14 @@ namespace esphome::tesla_ble_vehicle
     {
       tesla_ble_client_->setVIN(vin);
     }
-  void TeslaBLEVehicle::load_polling_parameters (const int post_wake_poll_time, const int poll_data_period,
+  void TeslaBLEVehicle::set_compression (const std::string &compression)
+    {
+      if (compression == "zlib")
+        tesla_ble_client_->setCompressionMode (TeslaBLE::CompressionMode::ZLIB);
+      else
+        tesla_ble_client_->setCompressionMode(TeslaBLE::CompressionMode::NONE);
+    }
+    void TeslaBLEVehicle::load_polling_parameters (const int post_wake_poll_time, const int poll_data_period,
                                                    const int poll_asleep_period, const int poll_charging_period,
                                                    const int ble_disconnected_min_time, const int fast_poll_if_unlocked,
                                                    const int wake_on_boot, const int allow_setting_schedules)
@@ -2463,7 +2468,6 @@ namespace esphome::tesla_ble_vehicle
         }
         ESP_LOGV(TAG, "Write char success");
         break;
-
       case ESP_GATTC_NOTIFY_EVT:
       {
         if (param->notify.conn_id != this->parent()->get_conn_id())
@@ -2476,7 +2480,9 @@ namespace esphome::tesla_ble_vehicle
         ble_read_queue_.emplace(param->notify.value, param->notify.value + param->notify.value_len);
         break;
       }
-
+      case ESP_GATTC_CFG_MTU_EVT:
+        ESP_LOGW(TAG, "ATT MTU negotiated: %d (status %d)", param->cfg_mtu.mtu, param->cfg_mtu.status);
+        break;
       default:
         ESP_LOGD(TAG, "Unhandled GATTC event %d", event);
         break;
