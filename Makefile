@@ -1,18 +1,13 @@
 .DEFAULT_GOAL := help
-BOARD := m5stack-nanoc6
 PROJECT := tesla-ble
-TARGET := $(PROJECT)-$(BOARD).yml
+# Your configuration (copy tesla-ble.example.yml). Override with: make compile TARGET=other.yml
+TARGET := $(PROJECT).yml
 HOST_SUFFIX := ""
 
-compile: .esphome/build/$(PROJECT)/.pioenvs/$(PROJECT)/firmware.bin .esphome/build/$(PROJECT)/$(TARGET).touchfile  ## Read the configuration and compile the binary.
-
-.esphome/build/$(PROJECT)/$(TARGET).touchfile: .venv/touchfile $(TARGET) packages/*.yml boards/$(BOARD).yml  ## Validate the configuration and create a binary.
+compile: .venv/touchfile $(TARGET)  ## Read the configuration and compile the binary.
 	. .venv/bin/activate; esphome compile $(TARGET)
-	touch .esphome/build/$(TARGET).touchfile
 
-.esphome/build/$(PROJECT)/.pioenvs/$(PROJECT)/firmware.bin: .esphome/build/$(PROJECT)/$(TARGET).touchfile ## Create the binary.
-
-upload: .esphome/build/$(PROJECT)/.pioenvs/$(PROJECT)/firmware.bin ## Validate the configuration, create a binary, upload it, and start logs.
+upload: compile ## Validate the configuration, create a binary, upload it, and start logs.
 	if [ "$(HOST_SUFFIX)" = "" ]; then \
 		. .venv/bin/activate; esphome run $(TARGET); \
 	else \
@@ -47,4 +42,3 @@ help: ## Show help messages for make targets
 
 compile_docker: ## Compile the binary using docker
 	docker run --rm -v $(PWD):/config ghcr.io/esphome/esphome compile /config/$(TARGET)
-	touch .esphome/build/$(TARGET).touchfile

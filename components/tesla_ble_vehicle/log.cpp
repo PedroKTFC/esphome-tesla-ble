@@ -131,7 +131,6 @@ void log_message_status(const char *tag, const UniversalMessage_MessageStatus *s
 {
     ESP_LOGE(tag, "  MessageStatus:");
     ESP_LOGE(tag, "    operation_status: %s", operation_status_to_string(status->operation_status));
-    ESP_LOGE(tag, "    signed_message_fault: %s", message_fault_to_string(status->signed_message_fault));
     ESP_LOGE(tag, "    signed_message_fault: %s (code %d)", message_fault_to_string(status->signed_message_fault), (int) status->signed_message_fault);
 }
 
