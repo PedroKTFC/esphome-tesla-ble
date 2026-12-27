@@ -1,0 +1,236 @@
+# including this file will regionalize the entities to European Portuguese:
+# - localize all names to European Portuguese terminology
+# - use km. instead of mi for distance units by default
+
+tesla_ble_vehicle:
+  is_asleep:
+    name: "A dormir"
+  is_user_present:
+    name: "Utilizador presente"
+  is_unlocked:
+    name: "Portas"
+  is_charge_flap_open:
+    name: "Tampa da porta de carregamento"
+  is_boot_open:
+    name: "Bagageira"
+  is_frunk_open:
+    name: "Bagageira dianteira"
+  shift_state:
+    name: "Mudança engrenada"
+  charge_state:
+    name: "Nível da bateria"
+  odometer:
+    name: "Conta-quilómetros"
+    filters:
+      - multiply: 1.609344
+    unit_of_measurement: km
+  charge_current:
+    name: "Corrente de carregamento"
+  charge_voltage:
+    name: "Tensão de carregamento"
+  charge_power:
+    name: "Potência de carregamento"
+  charge_energy_added:
+    name: "Energia adicionada"
+  charge_distance_added:
+    name: "Autonomia adicionada"
+    filters:
+      - multiply: 1.609344
+    unit_of_measurement: km
+  max_soc:
+    name: "Limite de carregamento"
+  max_amps:
+    name: "Limite de corrente"
+  charge_current_request_max:
+    name: "Corrente máxima pedida"
+  mins_to_limit:
+    name: "Minutos até ao limite"
+  battery_range:
+    name: "Autonomia"
+    filters:
+      - multiply: 1.609344
+    unit_of_measurement: km
+  charging_state:
+    name: "Estado do carregamento"
+    filters:
+      - substitute:
+          - "Disconnected -> Desligado"
+          - "Engaged -> Ligado"
+          - "Charging -> A carregar"
+          - "Starting -> A iniciar"
+          - "Complete -> Concluído"
+          - "Stopped -> Parado"
+          - "No Power -> Sem alimentação"
+  charge_port_latch_state:
+    name: "Trinco da porta de carregamento"
+    filters:
+      - substitute:
+          - "Engaged -> Trancado"
+          - "Disengaged -> Destrancado"
+  last_update:
+    name: "Última atualização"
+  internal_temp:
+    name: "Temperatura interior"
+  external_temp:
+    name: "Temperatura exterior"
+  windows_state:
+    name: "Janelas"
+  tpms_pressure_fl:
+    name: "Pressão do pneu dianteiro esquerdo"
+  tpms_pressure_fr:
+    name: "Pressão do pneu dianteiro direito"
+  tpms_pressure_rl:
+    name: "Pressão do pneu traseiro esquerdo"
+  tpms_pressure_rr:
+    name: "Pressão do pneu traseiro direito"
+  ble_disconnected_time:
+    name: "Tempo sem ligação BLE"
+  charger_phases:
+    name: "Fases do carregador"
+  charge_rate:
+    name: "Velocidade de carregamento"
+  software_update_available:
+    name: "Atualização de software disponível"
+  software_update_state:
+    name: "Estado da atualização de software"
+  software_update_version:
+    name: "Versão da atualização de software"
+  software_update_download_progress:
+    name: "Progresso da transferência da atualização"
+  software_update_install_progress:
+    name: "Progresso da instalação da atualização"
+  front_driver_door_closure_state:
+    name: "Porta dianteira do condutor"
+  front_passenger_door_closure_state:
+    name: "Porta dianteira do passageiro"
+  rear_driver_door_closure_state:
+    name: "Porta traseira do lado do condutor"
+  rear_passenger_door_closure_state:
+    name: "Porta traseira do lado do passageiro"
+  front_trunk_closure_state:
+    name: "Fecho da bagageira dianteira"
+  rear_trunk_closure_state:
+    name: "Fecho da bagageira"
+
+button:
+  - id: !extend ble_pair
+    name: "Emparelhar chave BLE"
+  - id: !extend btn_wake_up
+    name: "Acordar"
+  - id: !extend btn_flash_light
+    name: "Piscar os faróis"
+  - id: !extend btn_sound_horn
+    name: "Buzinar"
+  - id: !extend btn_unlock_charge_port
+    name: "Destrancar a porta de carregamento"
+  - id: !extend btn_unlatch_driver_door
+    name: "Abrir a porta do condutor"
+  - id: !extend btn_media_play
+    name: "Reproduzir⁄pausar"
+  - id: !extend btn_media_next_track
+    name: "Faixa seguinte"
+  - id: !extend btn_media_previous_track
+    name: "Faixa anterior"
+  - id: !extend btn_regenerate_key
+    name: "Gerar nova chave"
+  - id: !extend btn_force_data_update
+    name: "Forçar atualização dos dados"
+  - id: !extend esphome_tesla_ble_restart
+    name: "Reiniciar"
+
+sensor:
+  - id: !extend ble_signal
+    name: "Sinal BLE"
+  - id: !extend charge_power_calculated
+    name: "Potência de carregamento calculada"
+  - id: !extend esphome_tesla_ble_wifi_signal
+    name: "Sinal Wi-Fi"
+  - id: !extend esphome_tesla_ble_uptime
+    name: "Tempo ligado"
+
+binary_sensor:
+  - id: !extend esphome_tesla_ble_status
+    name: "Estado"
+  - id: !extend esphome_tesla_ble_ble_status
+    name: "Carro detetado por BLE"
+
+text_sensor:
+  - id: !extend esphome_tesla_ble_version
+    name: "Versão"
+  - id: !extend esphome_tesla_ble_ip_address
+    name: "Endereço IP"
+
+switch:
+  - id: !extend sw_charger
+    name: "Carregador"
+  - id: !extend sw_sentry_mode
+    name: "Modo sentinela"
+  - id: !extend sw_climate
+    name: "Climatização"
+  - id: !extend sw_steering_wheel_heat
+    name: "Volante aquecido"
+  - id: !extend sw_low_power_mode
+    name: "Modo de baixo consumo"
+  - id: !extend sw_keep_accessory_power_on
+    name: "Manter os acessórios ligados"
+  - id: !extend sw_defrost_car
+    name: "Desembaciar o carro"
+  - id: !extend sw_ble_connection
+    name: "Ligação BLE"
+  - id: !extend fast_poll_if_unlocked
+    name: "Consulta rápida se destrancado"
+  - id: !extend wake_on_boot
+    name: "Acordar ao arrancar"
+
+climate:
+  - id: !extend climate_car
+    name: "Controlo da climatização"
+
+lock:
+  - id: !extend lock_car
+    name: "Trancar o carro"
+
+cover:
+  - id: !extend cov_vent
+    name: "Ventilar as janelas"
+  - id: !extend cov_charge_port
+    name: "Porta de carregamento"
+  - id: !extend cov_boot
+    name: "Bagageira"
+  - id: !extend cov_frunk
+    name: "Bagageira dianteira"
+
+number:
+  - id: !extend charging_amps
+    name: "Amperes de carregamento"
+  - id: !extend charging_limit
+    name: "Limite de carregamento"
+  - id: !extend set_climate_temp
+    name: "Temperatura da climatização"
+  - id: !extend post_wake_poll_time
+    name: "Tempo de consulta depois de acordar"
+  - id: !extend poll_data_period
+    name: "Intervalo de consulta normal"
+  - id: !extend poll_asleep_period
+    name: "Intervalo de consulta a dormir"
+  - id: !extend poll_charging_period
+    name: "Intervalo de consulta a carregar"
+  - id: !extend ble_disconnected_min_time
+    name: "Tempo mínimo sem ligação BLE"
+
+# The option values are used by the component, so only the names are translated
+select:
+  - id: !extend sel_cabin_overheat_protection
+    name: "Proteção contra sobreaquecimento"
+  - id: !extend sel_cabin_overheat_limit
+    name: "Temperatura de proteção do habitáculo"
+  - id: !extend sel_seat_heater_front_left
+    name: "Aquecimento do banco dianteiro esquerdo"
+  - id: !extend sel_seat_heater_front_right
+    name: "Aquecimento do banco dianteiro direito"
+  - id: !extend sel_seat_heater_rear_left
+    name: "Aquecimento do banco traseiro esquerdo"
+  - id: !extend sel_seat_heater_rear_center
+    name: "Aquecimento do banco traseiro central"
+  - id: !extend sel_seat_heater_rear_right
+    name: "Aquecimento do banco traseiro direito"
