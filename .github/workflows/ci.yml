@@ -8,19 +8,51 @@ permissions:
 
 jobs:
   ci:
-    name: Building ${{ matrix.file }}
+    name: Building ${{ matrix.target }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        file:
-          - tesla-ble-esp32-generic.yml
-          - tesla-ble-m5stack-atoms3.yml
-          - tesla-ble-m5stack-nanoc6.yml
+        include:
+          - target: esp32
+            board: esp32dev
+            variant: ESP32
+            flash_size: 4MB
+          - target: esp32-s3
+            board: esp32-s3-devkitc-1
+            variant: esp32s3
+            flash_size: 8MB
+          - target: esp32-c6
+            board: esp32-c6-devkitm-1
+            variant: esp32c6
+            flash_size: 8MB
     steps:
-      - uses: actions/checkout@v4.1.7
+      - uses: actions/checkout@v7
       - name: Mock secrets.yaml from example
         run: cp secrets.yaml.example secrets.yaml
+      # Same packages as tesla-ble.example.yml, but taken from this checkout
+      # (packages and components) so that the changes in the PR are what gets built.
+      - name: Create the configuration to build
+        run: |
+          cat > ci-build.yml <<EOF
+          substitutions:
+            friendly_name: Tesla BLE
+            device_name: tesla-ble
+            charging_amps_max: "32"
+            board: ${{ matrix.board }}
+            variant: ${{ matrix.variant }}
+            flash_size: ${{ matrix.flash_size }}
+            tesla_ble_component: components
+            ble_mac_address: !secret ble_mac_address
+            tesla_vin: !secret tesla_vin
+
+          packages:
+            base: !include packages/base.yml
+            common: !include packages/common.yml
+            project: !include packages/project.yml
+            client: !include packages/client.yml
+            listener: !include packages/listener.yml
+          EOF
       - name: Get ESPHome version
         id: get_esphome_version
         # read esphome version from requirements.txt
@@ -28,8 +60,7 @@ jobs:
           esphome_version=$(grep esphome requirements.txt | cut -d'=' -f3)
           echo "esphome_version=$esphome_version" >> "$GITHUB_OUTPUT"
       - name: Build ESPHome firmware to verify configuration
-        uses: esphome/build-action@v3.2.0
+        uses: esphome/build-action@v8.2.0
         with:
-          yaml_file: ${{ matrix.file }}
-          cache: true
+          yaml-file: ci-build.yml
           version: ${{ steps.get_esphome_version.outputs.esphome_version }}
