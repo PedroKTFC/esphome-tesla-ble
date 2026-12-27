@@ -223,7 +223,7 @@ Build the scanner in the [`ble-scanner.yml`](./ble-scanner.yml) file. Once built
 The following is the original method. I have never tried this and I do not maintain the associated file. I therefore do not recommend this but have left it here in case there are any people left who still use it.
 
 1. Copy and rename `secrets.yaml.example` to `secrets.yaml` and update it with your WiFi credentials (`wifi_ssid` and `wifi_password`) and vehicle VIN (`tesla_vin`).
-1. Enable the `tesla_ble_listener` package in `packages/base.yml` by uncommenting the `listener: !include listener.yml` line.
+1. Enable the `tesla_ble_listener` package in your yaml by uncommenting the `- packages/listener.yml` line (see [`tesla-ble.example.yml`](./tesla-ble.example.yml)).
 1. Build and flash the firmware to your ESP32 device. See the 'Building and flashing ESP32 firmware' section below.
 1. Open the ESPHome logs in Home Assistant and wake it up. Watch for the "Found Tesla vehicle" message, which will contain the BLE MAC address of your vehicle.
     > Note: The vehicle must be in range and awake for the BLE MAC address to be discovered. If the vehicle is not awake, open the Tesla app and run any command
@@ -235,7 +235,7 @@ The following is the original method. I have never tried this and I do not maint
     [00:00:00][D][tesla_ble_listener:044]: Parsing device: [A0:B1:C2:D3:E4:F5]: S1a87a5a75f3df858C
     [00:00:00][I][tesla_ble_listener:054]: Found Tesla vehicle | Name: S1a87a5a75f3df858C | MAC: A0:B1:C2:D3:E4:F5
     ```
-1. Clean up your environment before the next step by disabling the `tesla_ble_listener` package in `packages/base.yml` and running
+1. Clean up your environment before the next step by commenting out the `- packages/listener.yml` line again and running
     ```sh
     make clean
     ```
@@ -267,16 +267,16 @@ The following are instructions if you use `make`. I have never used these so can
 
 1. Connect your ESP32 device to your computer via USB
 1. Copy and rename `secrets.yaml.example` to `secrets.yaml` and update it with your WiFi credentials (`wifi_ssid` and `wifi_password`) and vehicle details (`ble_mac_address` and `tesla_vin`)
-1. Build the image with [ESPHome](https://esphome.io/guides/getting_started_command_line.html). Alternate boards are listed in the `boards/` directory.
+1. Build the image with [ESPHome](https://esphome.io/guides/getting_started_command_line.html). Copy `tesla-ble.example.yml` to `tesla-ble.yml`, set your API encryption key in it and, for other boards, the `board`, `variant` and `flash_size` substitutions.
 
     ```sh
-    make compile BOARD=m5stack-nanoc6
+    make compile
     ```
 
 1. Upload/flash the firmware to the board.
 
     ```sh
-    make upload BOARD=m5stack-nanoc6
+    make upload
     ```
 
 1. After flashing, you can use the log command to monitor the logs from the device. The host suffix is the last part of the device name in the ESPHome dashboard (e.g. `5b2ac7`).
@@ -291,7 +291,7 @@ The following are instructions if you use `make`. I have never used these so can
     make upload HOST_SUFFIX=-5b2ac7
     ```
 
-> Note: the make commands are just a wrapper around the `esphome` command. You can also use the `esphome` commands directly if you prefer (e.g. `esphome compile tesla-ble-m5stack-nanoc6.yml`)
+> Note: the make commands are just a wrapper around the `esphome` command. You can also use the `esphome` commands directly if you prefer (e.g. `esphome compile tesla-ble.yml`)
 
 ## Adding the device to Home Assistant
 
@@ -319,7 +319,7 @@ The following are instructions if you use `make`. I have never used these so can
 [commits-shield]: https://img.shields.io/github/commit-activity/y/PedroKTFC/esphome-tesla-ble
 [commits]: https://github.com/PedroKTFC/esphome-tesla-ble/commits/main
 [releases-shield]: https://img.shields.io/github/v/release/PedroKTFC/esphome-tesla-ble
-[releases]: https://github.com/Blackymas/PedroKTFC/esphome-tesla-ble
+[releases]: https://github.com/PedroKTFC/esphome-tesla-ble/releases
 [last-commit-shield]: https://img.shields.io/github/last-commit/PedroKTFC/esphome-tesla-ble
 [platform-shield]: https://img.shields.io/badge/platform-Home%20Assistant%20&%20ESPHome-blue
 
