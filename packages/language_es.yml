@@ -83,6 +83,15 @@ tesla_ble_vehicle:
     name: "Presión rueda trasera izquierda"
   tpms_pressure_rr:
     name: "Presión rueda trasera derecha"
+  tpms_warning:
+    name: "Aviso de presión de neumáticos"
+    filters:
+      - substitute:
+          - "Front left -> Delantera izquierda"
+          - "Front right -> Delantera derecha"
+          - "Rear left -> Trasera izquierda"
+          - "Rear right -> Trasera derecha"
+          - "None -> Ninguno"
   ble_disconnected_time:
     name: "Tiempo sin conexión BLE"
   charger_phases:

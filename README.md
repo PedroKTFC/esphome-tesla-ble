@@ -110,7 +110,8 @@ There are two categories, those available even when asleep and those only when a
   - Software update install progress (%). Disabled by default.
   - Software update state. Disabled by default.
   - Software update version. Disabled by default.
-  - Tyre pressures (bar). The four sensors - front left, front right, rear left, rear right - are disabled by default. 
+  - Tyre pressures (bar). The four sensors - front left, front right, rear left, rear right - are disabled by default.
+  - Tyre pressure warning (the wheels for which the car reports a low pressure warning, or None). Disabled by default. 
   - Windows (open/closed)
 
 ### Combining software update sensors into a single sensor with attributes

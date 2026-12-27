@@ -127,6 +127,8 @@ SENSORS = {
         icon = "mdi:ev-station",),
     "charge_port_latch_state": text (TextSensorId.ChargePortLatchState,
         icon = "mdi:battery-lock",),
+    "tpms_warning": text (TextSensorId.TyrePressureWarning,
+        icon = "mdi:car-tire-alert",),
     "last_update": text (TextSensorId.LastUpdate,
         icon = "mdi:update",),
     "ble_disconnected_time": numeric (NumericSensorId.BleDisconnectedTime,
