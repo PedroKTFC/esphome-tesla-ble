@@ -20,27 +20,10 @@
 
 #include "log.h"
 #include "tesla_ble_vehicle.h"
+#include "tesla_ble_climate.h"
 
 namespace esphome::tesla_ble_vehicle
 {
-  static bool decode_software_update_version(pb_istream_t *stream, const pb_field_t *, void **arg)
-    {
-      auto *version = static_cast<std::string *>(*arg);
-      size_t length = stream->bytes_left;
-      if ((version == nullptr) || (length >= 64))
-      {
-        return false;
-      }
-
-      char buffer[64];
-      if (!pb_read(stream, reinterpret_cast<pb_byte_t *>(buffer), length))
-      {
-        return false;
-      }
-      version->assign(buffer, length);
-      return true;
-    }
-
   void TeslaBLEVehicle::dump_config()
     {
       ESP_LOGCONFIG(TAG, "Tesla BLE Vehicle:");
@@ -490,10 +473,8 @@ namespace esphome::tesla_ble_vehicle
       {
         return;
       }
-
       BLERXChunk chunk_ = this->ble_read_queue_.front();
       ESP_LOGV(TAG, "BLE RX chunk: %s", format_hex(chunk_.buffer.data(), chunk_.buffer.size()).c_str());
-
       // check we are not overflowing the buffer before appending data
       size_t buffer_len_post_append = chunk_.buffer.size() + this->ble_read_buffer_.size();
       if (buffer_len_post_append > MAX_BLE_MESSAGE_SIZE)
@@ -570,7 +551,7 @@ namespace esphome::tesla_ble_vehicle
       {
         case UniversalMessage_Destination_domain_tag:
         {
-          ESP_LOGD(TAG, "[%s] Dropping message to %s", request_uuid_hex, domain_to_string(read_queue_message_.from_destination.sub_destination.domain));
+          ESP_LOGD(TAG, "[%s] Dropping message to %s", request_uuid_hex, domain_to_string(read_queue_message_.to_destination.sub_destination.domain));
           return;
         }
         case UniversalMessage_Destination_routing_address_tag:
@@ -594,8 +575,27 @@ namespace esphome::tesla_ble_vehicle
       {
         if (read_queue_message_.signedMessageStatus.operation_status == UniversalMessage_OperationStatus_E_OPERATIONSTATUS_ERROR)
         {
-          // reset authentication for domain
-          invalidateSession(read_queue_message_.from_destination.sub_destination.domain);
+          /*
+          *  Only refresh the session for session-related faults. Other faults (e.g. ERROR_RESPONSE_MTU_EXCEEDED when a navigation route is active) used to
+          *  invalidate a perfectly valid session and caused an endless "session invalid -> session info -> auth expired" loop.
+          */
+          const auto fault = read_queue_message_.signedMessageStatus.signed_message_fault;
+          if ((fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_INVALID_SIGNATURE)        ||
+              (fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_INVALID_TOKEN_OR_COUNTER) ||
+              (fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_INCORRECT_EPOCH)          ||
+              (fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_TIME_EXPIRED)             ||
+              (fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_REPEATED_COUNTER)         ||
+              (fault == UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_UNKNOWN_KEY_ID))
+          {
+            // reset authentication for domain
+            invalidateSession (read_queue_message_.from_destination.sub_destination.domain);
+          }
+          else
+          {
+            ESP_LOGW(TAG, "[%s] %s (code %d) is not a session fault: keeping session, dropping command", request_uuid_hex, message_fault_to_string(fault), (int) fault);
+            if (!command_queue_.empty())
+              pop_command_and_tidy_up();
+          }
         }
       }
       if (read_queue_message_.which_payload == UniversalMessage_RoutableMessage_session_info_tag)
@@ -831,17 +831,10 @@ namespace esphome::tesla_ble_vehicle
         }
         case UniversalMessage_Domain_DOMAIN_INFOTAINMENT:
         {
-//          UniversalMessage_MessageFault_E fault = UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE;
-          UniversalMessage_MessageFault_E fault = read_queue_message_.has_signedMessageStatus ? read_queue_message_.signedMessageStatus.signed_message_fault : UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE;
+          // Can't get here if read_queue_message_.has_signedMessageStatus is true because that would have been handled above
+          UniversalMessage_MessageFault_E fault = UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE;
           // pb_decode in parsePayloadCarServerResponse sets the proper defaults so no need for preinitialisation
           // But if pb_decode ever changes may need to revisit
-          const bool is_software_update_state_response = !command_queue_.empty() && (command_queue_.front().domain == UniversalMessage_Domain_DOMAIN_INFOTAINMENT) && (command_queue_.front().action == BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE);
-          if (is_software_update_state_response)
-          {
-            software_update_version_.clear();
-            static_carserver_response_.response_msg.vehicleData.software_update_state.optional_version.version.funcs.decode = decode_software_update_version;
-            static_carserver_response_.response_msg.vehicleData.software_update_state.optional_version.version.arg = &software_update_version_;
-          }
 //          int return_code = tesla_ble_client_->parsePayloadCarServerResponse(&read_queue_message_.payload.protobuf_message_as_bytes, &read_queue_message_.sub_sigData.signature_data, 1, fault, &static_carserver_response_);
           int return_code = tesla_ble_client_->parsePayloadCarServerResponse (&read_queue_message_.payload.protobuf_message_as_bytes, &read_queue_message_.sub_sigData.signature_data, read_queue_message_.which_sub_sigData, fault, &static_carserver_response_, read_queue_message_.flags);
           if (return_code != 0)
@@ -850,9 +843,7 @@ namespace esphome::tesla_ble_vehicle
             return;
           }
           if (fault != UniversalMessage_MessageFault_E_MESSAGEFAULT_ERROR_NONE)
-          {
             ESP_LOGW (TAG, "Parsed CarServer.Response but fault code was %s", message_fault_to_string(fault));
-          }
             //log_routable_message(TAG, &message);
           log_carserver_response(TAG, &static_carserver_response_);
           if (static_carserver_response_.has_actionStatus && !command_queue_.empty())
@@ -975,7 +966,7 @@ namespace esphome::tesla_ble_vehicle
       { // Only delay setting to Unknown if not zero
         if ((ble_disconnected_ == BleDisconnected) and ((millis() - ble_disconnected_time_) > ble_disconnected_min_time_))
         { // Only make sensors Unknown if ble disconnected continuously for the configured time
-          this->setUnknown (false);
+          this->setUnknown ();
           ble_disconnected_ = BleDisconnectedUnknownsSet;
         }
       }
@@ -1206,6 +1197,12 @@ namespace esphome::tesla_ble_vehicle
         ESP_LOGE(TAG, "Failed to save key: %s", esp_err_to_name(err));
         return 1;
       }
+      // Old sessions are no longer valid with a new key, so clear them from NVS and the client
+      invalidateSession (UniversalMessage_Domain_DOMAIN_VEHICLE_SECURITY);
+      invalidateSession (UniversalMessage_Domain_DOMAIN_INFOTAINMENT);
+      nvs_erase_key (this->storage_handle_, nvs_key_vcsec);
+      nvs_erase_key (this->storage_handle_, nvs_key_infotainment);
+      nvs_commit (this->storage_handle_);
       return 0;
     }
   int TeslaBLEVehicle::nvs_initialize_private_key()
@@ -1239,7 +1236,14 @@ namespace esphome::tesla_ble_vehicle
     {
       tesla_ble_client_->setVIN(vin);
     }
-  void TeslaBLEVehicle::load_polling_parameters (const int post_wake_poll_time, const int poll_data_period,
+  void TeslaBLEVehicle::set_compression (const std::string &compression)
+    {
+      if (compression == "zlib")
+        tesla_ble_client_->setCompressionMode (TeslaBLE::CompressionMode::ZLIB);
+      else
+        tesla_ble_client_->setCompressionMode(TeslaBLE::CompressionMode::NONE);
+    }
+    void TeslaBLEVehicle::load_polling_parameters (const int post_wake_poll_time, const int poll_data_period,
                                                    const int poll_asleep_period, const int poll_charging_period,
                                                    const int ble_disconnected_min_time, const int fast_poll_if_unlocked,
                                                    const int wake_on_boot, const int allow_setting_schedules)
@@ -1639,6 +1643,32 @@ namespace esphome::tesla_ble_vehicle
         return 0; },
           action_str);
     }
+    void TeslaBLEVehicle::setUnknown ()
+    {
+      for (auto* s : numeric_sensors_)
+        if (s) s->publish_state(NAN);
+      for (auto* s : text_sensors_)
+        if (s) s->publish_state("Unknown");
+      for (auto* s : binary_sensors_)
+        if (s) s->invalidate_state();
+      if (cabin_overheat_select_)
+        cabin_overheat_select_->publish_state("Unknown");
+      if (cabin_overheat_temp_select_)
+        cabin_overheat_temp_select_->publish_state("Unknown");
+      if (seat_heater_front_left_select_)
+        seat_heater_front_left_select_->publish_state("Unknown");
+      if (seat_heater_front_right_select_)
+        seat_heater_front_right_select_->publish_state("Unknown");
+      if (seat_heater_rear_left_select_)
+        seat_heater_rear_left_select_->publish_state("Unknown");
+      if (seat_heater_rear_center_select_)
+        seat_heater_rear_center_select_->publish_state("Unknown");
+      if (seat_heater_rear_right_select_)
+        seat_heater_rear_right_select_->publish_state("Unknown");
+      if (climate_ != nullptr)
+        climate_->set_unknown();
+      infotainment_state_unknown_ = true;
+    }
   int TeslaBLEVehicle::sendCarServerVehicleActionMessage(BLE_CarServer_VehicleAction action, int param, uint64_t long_param)
     /*
     *   Causes the appropriate message to be built using the ACTION_SPECIFICS table.
@@ -1698,7 +1728,7 @@ namespace esphome::tesla_ble_vehicle
           }
           return 0;
         };
-        ESP_LOGI(TAG, "[%s] Adding command to queue (param=%d)", action_str.c_str(), static_cast<int>(param));
+      ESP_LOGI(TAG, "[%s] Adding command to queue (param=%d)", action_str.c_str(), static_cast<int>(param));
       if (get_action_detail(action).whichMsg == AllowedMsg::VehicleActionMessage)
       {
         placeAtFrontOfQueue (UniversalMessage_Domain_DOMAIN_INFOTAINMENT, execute_cmd, action_str, action);
@@ -1825,26 +1855,18 @@ namespace esphome::tesla_ble_vehicle
         if constexpr (std::is_pointer_v<decltype(entity)>)
         {
           // Direct ESPHome entity pointer (switch or select)
-          if (present && entity != nullptr)
-          {
+          if (present && (entity != nullptr))
             entity->publish_state(value_func());
-          }
           else
-          {
             ESP_LOGI(TAG, "No data to set %s", description);
-          }
         }
         else
         {
           // Existing sensor ID handling
           if (present)
-          {
             this->publishSensor(entity, value_func());
-          }
           else
-          {
             ESP_LOGI(TAG, "No data to set %s", description);
-          }
         }
       };
       switch (carserver_response.which_response_msg)
@@ -1967,24 +1989,16 @@ namespace esphome::tesla_ble_vehicle
                                         }, "cabin overheat temperature");
             // Front left: Auto takes precedence over the numeric heater level.
             if (climate_state.which_optional_auto_seat_climate_left && climate_state.optional_auto_seat_climate_left.auto_seat_climate_left)
-            {
               publish_if (seat_heater_front_left_select_, "Auto");
-            }
             else
-            {
               publish_which_sensor (climate_state.which_optional_seat_heater_left, seat_heater_front_left_select_,
                                     [&]() {return lookup_seat_heater_level (climate_state.optional_seat_heater_left.seat_heater_left);}, "front left seat heater");
-            }
             // Front right: Auto takes precedence over the numeric heater level.
             if (climate_state.which_optional_auto_seat_climate_right && climate_state.optional_auto_seat_climate_right.auto_seat_climate_right)
-            {
               publish_if (seat_heater_front_right_select_, "Auto");
-            }
             else
-            {
               publish_which_sensor (climate_state.which_optional_seat_heater_right, seat_heater_front_right_select_,
                                     [&]() {return lookup_seat_heater_level (climate_state.optional_seat_heater_right.seat_heater_right);}, "front right seat heater");
-            }
             // Rear left
             publish_which_sensor (climate_state.which_optional_seat_heater_rear_left, seat_heater_rear_left_select_,
                                   [&]() {return lookup_seat_heater_level (climate_state.optional_seat_heater_rear_left.seat_heater_rear_left);}, "rear left seat heater");
@@ -1994,6 +2008,8 @@ namespace esphome::tesla_ble_vehicle
             // Rear right
             publish_which_sensor (climate_state.which_optional_seat_heater_rear_right, seat_heater_rear_right_select_,
                                   [&]() {return lookup_seat_heater_level (climate_state.optional_seat_heater_rear_right.seat_heater_rear_right);}, "rear right seat heater");
+            if (climate_ != nullptr)
+              climate_->update_from_climate_state(climate_state);
 #ifdef BUILD_SCHEDULES
             // Absent means off: otherwise a sensor would stay on after the car stops reporting the flag
             // *** CHECK THIS IS VALID AND CAR DOESN'T ALWAYS INCLUDE STATE IN CLIMATE RESPONSES ***
@@ -2001,8 +2017,8 @@ namespace esphome::tesla_ble_vehicle
                            climate_state.which_optional_battery_heater ? climate_state.optional_battery_heater.battery_heater : false);
             publishSensor (BinarySensorId::IsPreconditioning,
                            climate_state.which_optional_is_preconditioning ? climate_state.optional_is_preconditioning.is_preconditioning : false);
-            publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
 #endif // BUILD_SCHEDULES
+            publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
           }
           else if (carserver_response.response_msg.vehicleData.has_closures_state)
           {
@@ -2038,7 +2054,6 @@ namespace esphome::tesla_ble_vehicle
             const auto &software_update = carserver_response.response_msg.vehicleData.software_update_state;
             const char *status = "Unknown";
             bool update_available = false;
-
             if (software_update.has_status)
             {
               switch (software_update.status.which_type)
@@ -2073,13 +2088,9 @@ namespace esphome::tesla_ble_vehicle
             publishSensor (BinarySensorId::SoftwareUpdateAvailable, update_available);
             publishSensor (TextSensorId::SoftwareUpdateState, status);
             if (software_update.which_optional_version)
-            {
-              publishSensor (TextSensorId::SoftwareUpdateVersion, (software_update_version_.empty() ? "Unknown" : software_update_version_));
-            }
+              publishSensor (TextSensorId::SoftwareUpdateVersion, software_update.optional_version.version);
             else
-            {
               publishSensor (TextSensorId::SoftwareUpdateVersion, "Unknown");
-            }
             publishSensor (NumericSensorId::SoftwareUpdateDownloadProgress, ((update_available && software_update.which_optional_download_perc) ? software_update.optional_download_perc.download_perc : NAN));
             publishSensor (NumericSensorId::SoftwareUpdateInstallProgress, ((update_available && software_update.which_optional_install_perc) ? software_update.optional_install_perc.install_perc : NAN));
             publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
@@ -2186,7 +2197,7 @@ namespace esphome::tesla_ble_vehicle
       }
       return 0;
     }
-  int TeslaBLEVehicle::handleVCSECVehicleStatus(VCSEC_VehicleStatus vehicleStatus)
+  int TeslaBLEVehicle::handleVCSECVehicleStatus (const VCSEC_VehicleStatus &vehicleStatus)
     {
       if (infotainment_state_unknown_)
       { // Infotainment sensors are Unknown but VCSEC data is arriving and car must be present so likely connection dropped and recovered.
@@ -2209,7 +2220,7 @@ namespace esphome::tesla_ble_vehicle
           break;
         case VCSEC_VehicleSleepStatus_E_VEHICLE_SLEEP_STATUS_UNKNOWN:
         default:
-          publishSensor (BinarySensorId::IsAsleep, NAN);
+          publishUnknown (BinarySensorId::IsAsleep);
           break;
       } // switch vehicleSleepStatus
       switch (vehicleStatus.userPresence)
@@ -2222,7 +2233,7 @@ namespace esphome::tesla_ble_vehicle
           break;
         case VCSEC_UserPresence_E_VEHICLE_USER_PRESENCE_UNKNOWN:
         default:
-          publishSensor (BinarySensorId::IsUserPresent, NAN);
+          publishUnknown (BinarySensorId::IsUserPresent);
           break;
       } // switch userPresence
       switch (vehicleStatus.vehicleLockState)
@@ -2236,7 +2247,7 @@ namespace esphome::tesla_ble_vehicle
           publishSensor (BinarySensorId::IsUnlocked, false);
           break;
         default:
-          publishSensor (BinarySensorId::IsUnlocked, NAN);
+          publishUnknown (BinarySensorId::IsUnlocked);
           break;
       } // switch vehicleLockState
       if (vehicleStatus.has_closureStatuses)
@@ -2250,6 +2261,7 @@ namespace esphome::tesla_ble_vehicle
             publishSensor (BinarySensorId::IsChargeFlapOpen, false);
             break;
           default:
+            publishBinaryClosureState (BinarySensorId::IsChargeFlapOpen, vehicleStatus.closureStatuses.chargePort);
             break;
         } // switch chargePort
         /*
@@ -2340,17 +2352,16 @@ namespace esphome::tesla_ble_vehicle
       }
       case ESP_GATTC_CLOSE_EVT:
       {
+// Consider clearing ble_read_buffer_ & the read, write & response queues so a half-received message or queued chunks from the old connection can't be used on the next connection. But the BLE library should do some anyway so shouldn't be necessary.
         ESP_LOGW(TAG, "BLE connection closed!");
-
         ble_disconnected_ = BleDisconnected;
         // set binary sensors to unknown
         if (ble_disconnected_min_time_ == 0)
         { // If delay time zero, then set Unknown on any disconnect however fleeting
-            this->setUnknown (false);
+            this->setUnknown ();
             ble_disconnected_ = BleDisconnectedUnknownsSet;
         }
         ble_disconnected_time_ = millis();
-
         this->status_set_warning("BLE connection closed");
         break;
       }
@@ -2371,14 +2382,12 @@ namespace esphome::tesla_ble_vehicle
           break;
         }
         this->read_handle_ = readChar->handle;
-
         auto reg_status = esp_ble_gattc_register_for_notify(this->parent()->get_gattc_if(), this->parent()->get_remote_bda(), readChar->handle);
         if (reg_status)
         {
           ESP_LOGW(TAG, "esp_ble_gattc_register_for_notify failed, status=%d", reg_status);
           break;
         }
-
         auto *writeChar = this->parent()->get_characteristic(this->service_uuid_, this->write_uuid_);
         if (writeChar == nullptr)
         {
@@ -2386,7 +2395,6 @@ namespace esphome::tesla_ble_vehicle
           break;
         }
         this->write_handle_ = writeChar->handle;
-
         ESP_LOGD(TAG, "Successfully set read and write char handle");
         break;
       }
@@ -2438,9 +2446,9 @@ namespace esphome::tesla_ble_vehicle
           ESP_LOGE(TAG, "Failed to get public key - buffer too small");
           break;
         }
-*/        ESP_LOGD(TAG, "Loaded public key");
+        ESP_LOGD(TAG, "Loaded public key");
         break;
-      }
+*/      }
       case ESP_GATTC_WRITE_DESCR_EVT:
       {
         if (param->write.conn_id != this->parent()->get_conn_id())
@@ -2460,7 +2468,6 @@ namespace esphome::tesla_ble_vehicle
         }
         ESP_LOGV(TAG, "Write char success");
         break;
-
       case ESP_GATTC_NOTIFY_EVT:
       {
         if (param->notify.conn_id != this->parent()->get_conn_id())
@@ -2473,7 +2480,9 @@ namespace esphome::tesla_ble_vehicle
         ble_read_queue_.emplace(param->notify.value, param->notify.value + param->notify.value_len);
         break;
       }
-
+      case ESP_GATTC_CFG_MTU_EVT:
+        ESP_LOGI (TAG, "ATT MTU negotiated: %d (status %d)", param->cfg_mtu.mtu, param->cfg_mtu.status);
+        break;
       default:
         ESP_LOGD(TAG, "Unhandled GATTC event %d", event);
         break;

@@ -46,8 +46,8 @@ These are implemented as switches, covers, buttons or numbers. Where indicated, 
 - Turn on/off charger (switch)
 - Set charging amps (number)
 - Set charging limit (%).  Uses current sensor value (number)
-- Turn on/off climate. Uses current sensor value (switch)
-- Turn on/off defrost. Uses current sensor value (switch)
+- Turn on/off climate. Uses current sensor value (switch). Deprecated — replaced by Climate control. This is disabled by default.
+- Turn on/off defrost. Uses current sensor value (switch). Deprecated — replaced by Climate control. This is disabled by default.
 - Flash lights (button)
 - Open frunk. Open only (cover)
 - Lock/unlock the car (lock)
@@ -58,7 +58,7 @@ These are implemented as switches, covers, buttons or numbers. Where indicated, 
 - Unlock charge port (button)
 - Vent/close windows (cover)
 - Wake up vehicle (button)
-- Set climate temperature (number). Note this sets both the driver and passenger temperatures. This is disabled by default.
+- Set climate temperature (number). Note this sets both the driver and passenger temperatures. Deprecated — replaced by Climate control. This is disabled by default.
 - Media next track (button). This is disabled by default.
 - Media previous track (button). This is disabled by default.
 - Media play/plause (button). This is disabled by default.
@@ -67,6 +67,7 @@ These are implemented as switches, covers, buttons or numbers. Where indicated, 
 - Cabin overheat protection (selector). Options are `Off, On, Fan, Unknown` (Unknown cannot be selected, it's here purely to enable a status of `Unknown` - a limitation of ESPHome). Note this control also reflects the current status, there is no equivalent sensor. This is disabled by default.
 - Cabin overheat limit (selector) - does not work for all Tesla software versions, an error will be recorded in the log if so. Options are `Low, Medium, High, Unknown` (Unknown cannot be selected, it's here purely to enable a status of `Unknown` - a limitation of ESPHome). Note this control also reflects the current status, there is no equivalent sensor. This is disabled by default.
 - Seat heaters for front left, front right, rear left, rear center, and rear right (selectors). Options for front seats are `Off, Low, Medium, High, Auto, Unknown`; rear seats are `Off, Low, Medium, High, Unknown` (Unknown cannot be selected, it's here purely to enable a status of `Unknown` - a limitation of ESPHome). Note this control also reflects the current status, there is no equivalent sensor. Turning on any seat heater will automatically turn on climate first if it is currently off. This is disabled by default.
+- Climate control (climate). Provides combined HVAC on/off (`Off` / `Heat/Cool`), interior temperature reading, 0.5 °C target temperature control (sets both driver and passenger temperatures), and presets (`None`, `Keep`, `Dog`, `Camp`, `Defrost`). Reflects the current climate state reported by the vehicle.
 ### Vehicle Information Sensors
 
 There are two categories, those available even when asleep and those only when awake.
@@ -89,12 +90,12 @@ There are two categories, those available even when asleep and those only when a
   - Charge voltage (V)
   - Charger phases (1 or 3). Disabled by default.
   - Charging state (eg Stopped, Charging, Complete)
-  - Climate (on/off)
+  - Climate (on/off). Deprecated — replaced by Climate control. Disabled by default.
   - Battery heater (on/off)
   - Preconditioning (on/off)
-  - Climate temperature (°C). Note this is actually the driver's temperature setting.
+  - Climate temperature (°C). Note this is actually the driver's temperature setting. Deprecated — replaced by Climate control. Disabled by default.
   - Current limit setting (Amps)
-  - Defrost state (on/off)
+  - Defrost state (on/off). Deprecated — replaced by Climate control. Disabled by default.
   - Doors (locked/unlocked)
   - Exterior temperature (°C)
   - Frunk (open/closed)
@@ -189,6 +190,7 @@ There are several parameters that determine the polling activity which are descr
 |`ble_disconnected_min_time`|number|300|>0 seconds|Sensors will only be set to *Unknown* if the BLE connection remains disconnected for at least this time (useful if you have a slightly flakey BLE connection to your vehicle). Setting it to zero means sensors will be set to *Unknown* as soon as the BLE connection disconnects.|
 |`fast_poll_if_unlocked`|number|0|0, >0|Controls whether fast polls are enabled when unlocked. If the vehicle is unlocked (and `fast_poll_if_unlocked` > 0), it will be polled at `update_interval` until it is locked. This could be useful if you wish to quickly detect a change in the vehicle (for example, I use it to detect when it is put into gear so I can trigger an automation to open my electric gate). Set to 0 to disable, any value > 0 to enable.|
 |`wake_on_boot`|number|0|0, >0|Controls whether the car is woken when the board restarts. Set to 0 to not wake, any value > 0 to wake.|
+|`ble_compression`|text|none|none, zlib|By default, messages between the board and car are not compressed. If you get overflow errors they may be resolved by setting this parameter to "zlib".|
 
 Note that while a user is present in the car (recall this is a VCSEC status so is polled for even when the car is asleep), polling will occur at `update_interval` and all sensors updated.
 
@@ -221,7 +223,7 @@ Build the scanner in the [`ble-scanner.yml`](./ble-scanner.yml) file. Once built
 The following is the original method. I have never tried this and I do not maintain the associated file. I therefore do not recommend this but have left it here in case there are any people left who still use it.
 
 1. Copy and rename `secrets.yaml.example` to `secrets.yaml` and update it with your WiFi credentials (`wifi_ssid` and `wifi_password`) and vehicle VIN (`tesla_vin`).
-1. Enable the `tesla_ble_listener` package in `packages/base.yml` by uncommenting the `listener: !include listener.yml` line.
+1. Enable the `tesla_ble_listener` package in your yaml by uncommenting the `- packages/listener.yml` line (see [`tesla-ble.example.yml`](./tesla-ble.example.yml)).
 1. Build and flash the firmware to your ESP32 device. See the 'Building and flashing ESP32 firmware' section below.
 1. Open the ESPHome logs in Home Assistant and wake it up. Watch for the "Found Tesla vehicle" message, which will contain the BLE MAC address of your vehicle.
     > Note: The vehicle must be in range and awake for the BLE MAC address to be discovered. If the vehicle is not awake, open the Tesla app and run any command
@@ -233,7 +235,7 @@ The following is the original method. I have never tried this and I do not maint
     [00:00:00][D][tesla_ble_listener:044]: Parsing device: [A0:B1:C2:D3:E4:F5]: S1a87a5a75f3df858C
     [00:00:00][I][tesla_ble_listener:054]: Found Tesla vehicle | Name: S1a87a5a75f3df858C | MAC: A0:B1:C2:D3:E4:F5
     ```
-1. Clean up your environment before the next step by disabling the `tesla_ble_listener` package in `packages/base.yml` and running
+1. Clean up your environment before the next step by commenting out the `- packages/listener.yml` line again and running
     ```sh
     make clean
     ```
@@ -265,16 +267,16 @@ The following are instructions if you use `make`. I have never used these so can
 
 1. Connect your ESP32 device to your computer via USB
 1. Copy and rename `secrets.yaml.example` to `secrets.yaml` and update it with your WiFi credentials (`wifi_ssid` and `wifi_password`) and vehicle details (`ble_mac_address` and `tesla_vin`)
-1. Build the image with [ESPHome](https://esphome.io/guides/getting_started_command_line.html). Alternate boards are listed in the `boards/` directory.
+1. Build the image with [ESPHome](https://esphome.io/guides/getting_started_command_line.html). Copy `tesla-ble.example.yml` to `tesla-ble.yml`, set your API encryption key in it and, for other boards, the `board`, `variant` and `flash_size` substitutions.
 
     ```sh
-    make compile BOARD=m5stack-nanoc6
+    make compile
     ```
 
 1. Upload/flash the firmware to the board.
 
     ```sh
-    make upload BOARD=m5stack-nanoc6
+    make upload
     ```
 
 1. After flashing, you can use the log command to monitor the logs from the device. The host suffix is the last part of the device name in the ESPHome dashboard (e.g. `5b2ac7`).
@@ -289,7 +291,7 @@ The following are instructions if you use `make`. I have never used these so can
     make upload HOST_SUFFIX=-5b2ac7
     ```
 
-> Note: the make commands are just a wrapper around the `esphome` command. You can also use the `esphome` commands directly if you prefer (e.g. `esphome compile tesla-ble-m5stack-nanoc6.yml`)
+> Note: the make commands are just a wrapper around the `esphome` command. You can also use the `esphome` commands directly if you prefer (e.g. `esphome compile tesla-ble.yml`)
 
 ## Adding the device to Home Assistant
 
@@ -317,7 +319,7 @@ The following are instructions if you use `make`. I have never used these so can
 [commits-shield]: https://img.shields.io/github/commit-activity/y/PedroKTFC/esphome-tesla-ble
 [commits]: https://github.com/PedroKTFC/esphome-tesla-ble/commits/main
 [releases-shield]: https://img.shields.io/github/v/release/PedroKTFC/esphome-tesla-ble
-[releases]: https://github.com/Blackymas/PedroKTFC/esphome-tesla-ble
+[releases]: https://github.com/PedroKTFC/esphome-tesla-ble/releases
 [last-commit-shield]: https://img.shields.io/github/last-commit/PedroKTFC/esphome-tesla-ble
 [platform-shield]: https://img.shields.io/badge/platform-Home%20Assistant%20&%20ESPHome-blue
 

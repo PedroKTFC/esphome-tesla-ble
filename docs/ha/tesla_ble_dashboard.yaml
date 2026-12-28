@@ -71,9 +71,9 @@ cards:
   - entity: binary_sensor.tesla_ble_battery_heater
     name: Battery heater
     icon: mdi:battery-heart-variant
-  - entity: binary_sensor.tesla_ble_climate
+  - entity: climate.tesla_ble_climate_control
     name: Climate
-    icon: mdi:fan
+    icon: mdi:air-conditioner
   - entity: binary_sensor.tesla_ble_asleep
     name: Asleep
     icon: mdi:sleep

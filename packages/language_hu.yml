@@ -133,6 +133,10 @@ switch:
   - id: !extend wake_on_boot
     name: "Felébresztés ESPHome bootoláskor"
 
+climate:
+  - id: !extend climate_car
+    name: "Klíma"
+
 lock:
   - id: !extend lock_car
     name: "Autó zár"

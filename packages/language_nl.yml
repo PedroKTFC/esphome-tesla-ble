@@ -109,6 +109,9 @@ switch:
     name: "BLE verbinding"
   - id: !extend fast_poll_if_unlocked
     name: "Snel pollen bij ontgrendeling"
+climate:
+  - id: !extend climate_car
+    name: "Climate control"
 lock:
   - id: !extend lock_car
     name: "Auto afgesloten"

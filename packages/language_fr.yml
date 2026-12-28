@@ -152,6 +152,10 @@ switch:
   - id: !extend wake_on_boot
     name: "Réveiller au démarrage"
 
+climate:
+  - id: !extend climate_car
+    name: "Climatisation"
+
 lock:
   - id: !extend lock_car
     name: "Verrouillage du véhicule"

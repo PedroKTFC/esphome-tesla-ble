@@ -1,6 +1,6 @@
 #include "tesla_ble_listener.h"
 #include "esphome/core/log.h"
-#include "mbedtls/sha1.h"
+#include <psa/crypto.h>
 #include <string>
 #include <cinttypes>
 
@@ -20,10 +20,18 @@ namespace esphome
 
       unsigned char vin_sha1[20];
       size_t vin_length = 17; // Assuming standard VIN length
-      int return_code = mbedtls_sha1((const unsigned char *)vin, vin_length, vin_sha1);
-      if (return_code != 0)
+      // The PSA API is available with both Mbed TLS 3 and 4 (ESP-IDF 5 and 6),
+      // unlike mbedtls/sha1.h. psa_crypto_init() is safe to call more than once.
+      size_t hash_length = 0;
+      psa_status_t status = psa_crypto_init();
+      if (status == PSA_SUCCESS)
       {
-        ESP_LOGE(TAG, "Failed to calculate SHA1 of VIN");
+        status = psa_hash_compute(PSA_ALG_SHA_1, (const uint8_t *)vin, vin_length,
+                                  vin_sha1, sizeof(vin_sha1), &hash_length);
+      }
+      if (status != PSA_SUCCESS)
+      {
+        ESP_LOGE(TAG, "Failed to calculate SHA1 of VIN (PSA status %" PRId32 ")", (int32_t) status);
         return "";
       }
 
