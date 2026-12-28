@@ -2481,7 +2481,7 @@ namespace esphome::tesla_ble_vehicle
         break;
       }
       case ESP_GATTC_CFG_MTU_EVT:
-        ESP_LOGW(TAG, "ATT MTU negotiated: %d (status %d)", param->cfg_mtu.mtu, param->cfg_mtu.status);
+        ESP_LOGI (TAG, "ATT MTU negotiated: %d (status %d)", param->cfg_mtu.mtu, param->cfg_mtu.status);
         break;
       default:
         ESP_LOGD(TAG, "Unhandled GATTC event %d", event);
