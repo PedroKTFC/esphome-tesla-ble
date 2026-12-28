@@ -2047,6 +2047,32 @@ namespace esphome::tesla_ble_vehicle
                                   [&]() {return tire_pressure_state.optional_tpms_pressure_rl.tpms_pressure_rl;}, "rear left tyre pressure");
             publish_which_sensor (tire_pressure_state.which_optional_tpms_pressure_rr, NumericSensorId::TpmsRr,
                                   [&]() {return tire_pressure_state.optional_tpms_pressure_rr.tpms_pressure_rr;}, "rear right tyre pressure");
+
+            // The car's own low pressure warnings (soft or hard), as a list of the affected wheels
+            const bool has_tyre_warnings =
+                tire_pressure_state.which_optional_tpms_hard_warning_fl || tire_pressure_state.which_optional_tpms_soft_warning_fl ||
+                tire_pressure_state.which_optional_tpms_hard_warning_fr || tire_pressure_state.which_optional_tpms_soft_warning_fr ||
+                tire_pressure_state.which_optional_tpms_hard_warning_rl || tire_pressure_state.which_optional_tpms_soft_warning_rl ||
+                tire_pressure_state.which_optional_tpms_hard_warning_rr || tire_pressure_state.which_optional_tpms_soft_warning_rr;
+            publish_which_sensor (has_tyre_warnings, TextSensorId::TyrePressureWarning,
+                                  [&]() {
+                                    std::string wheels;
+                                    const auto add = [&wheels](bool warning, const char *wheel) {
+                                      if (!warning) return;
+                                      if (!wheels.empty()) wheels += ", ";
+                                      wheels += wheel;
+                                    };
+                                    // A warning that is not present in the message is false
+                                    add ((tire_pressure_state.which_optional_tpms_hard_warning_fl && tire_pressure_state.optional_tpms_hard_warning_fl.tpms_hard_warning_fl) ||
+                                         (tire_pressure_state.which_optional_tpms_soft_warning_fl && tire_pressure_state.optional_tpms_soft_warning_fl.tpms_soft_warning_fl), "Front left");
+                                    add ((tire_pressure_state.which_optional_tpms_hard_warning_fr && tire_pressure_state.optional_tpms_hard_warning_fr.tpms_hard_warning_fr) ||
+                                         (tire_pressure_state.which_optional_tpms_soft_warning_fr && tire_pressure_state.optional_tpms_soft_warning_fr.tpms_soft_warning_fr), "Front right");
+                                    add ((tire_pressure_state.which_optional_tpms_hard_warning_rl && tire_pressure_state.optional_tpms_hard_warning_rl.tpms_hard_warning_rl) ||
+                                         (tire_pressure_state.which_optional_tpms_soft_warning_rl && tire_pressure_state.optional_tpms_soft_warning_rl.tpms_soft_warning_rl), "Rear left");
+                                    add ((tire_pressure_state.which_optional_tpms_hard_warning_rr && tire_pressure_state.optional_tpms_hard_warning_rr.tpms_hard_warning_rr) ||
+                                         (tire_pressure_state.which_optional_tpms_soft_warning_rr && tire_pressure_state.optional_tpms_soft_warning_rr.tpms_soft_warning_rr), "Rear right");
+                                    return wheels.empty() ? std::string("None") : wheels;
+                                  }, "tyre pressure warning");
             publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
           }
           else if (carserver_response.response_msg.vehicleData.has_software_update_state)

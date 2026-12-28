@@ -183,6 +183,10 @@ tesla_ble_vehicle:
     id: "tpms_pressure_rr"
     name: "Tyre pressure rear right"
     disabled_by_default: true
+  tpms_warning:
+    id: "tpms_warning"
+    name: "Tyre pressure warning"
+    disabled_by_default: true
   ble_disconnected_time:
     id: "ble_disconnected_time"
     name: "BLE disconnected time"

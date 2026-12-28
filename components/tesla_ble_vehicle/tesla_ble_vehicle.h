@@ -289,6 +289,7 @@ namespace esphome
             RearPassengerDoorClosureState,
             FrontTrunkClosureState,
             RearTrunkClosureState,
+            TyrePressureWarning,
             Count
         };
         enum class NumericSensorId : uint8_t {
