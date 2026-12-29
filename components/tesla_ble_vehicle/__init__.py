@@ -44,6 +44,7 @@ def text(id, **schema):          return SensorSpec(SensorTypes.TEXT, id, schema)
 KEY_ROLES = {
     "driver": "Keys_Role_ROLE_DRIVER",
     "charging_manager": "Keys_Role_ROLE_CHARGING_MANAGER",
+    "vehicle_monitor": "Keys_Role_ROLE_VEHICLE_MONITOR", # read only
 }
 
 # Constants
@@ -57,7 +58,7 @@ CONF_FAST_POLL_IF_UNLOCKED      = "fast_poll_if_unlocked" # if != 0, fast polls 
 CONF_WAKE_ON_BOOT               = "wake_on_boot" # != 0 wakes car on device boot
 CONF_ALLOW_SETTING_SCHEDULES    = "allow_setting_schedules" # if = 0 the set_charge_schedule action will reject all requests. MUST rebuild if changed
 CONF_COMPRESSION                = "ble_compression"
-CONF_KEY_ROLE                   = "key_role" # role requested for the BLE key when pairing (driver / charging_manager)
+CONF_KEY_ROLE                   = "key_role" # role requested for the BLE key when pairing (driver / charging_manager / vehicle_monitor)
 CONF_CHARGER_SWITCH             = "charger_switch"
 CONF_DEFROST_SWITCH             = "defrost_switch"
 CONF_CABIN_OVERHEAT_PROTECTION  = "cabin_overheat_protection"
