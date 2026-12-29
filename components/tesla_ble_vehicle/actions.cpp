@@ -307,6 +307,38 @@ int TeslaBLEVehicle::actions_buildCarServerVehicleActionMessage (
 		vehicle_action_msg_.hvacSeatHeaterActions.hvacSeatHeaterAction.arg = &actions_seat_heater_action_;
 		break;
 	}
+	case CarServer_VehicleAction_hvacSeatCoolerActions_tag:
+	{
+		vehicle_action_msg_.hvacSeatCoolerActions = CarServer_HvacSeatCoolerActions_init_default;
+
+		// long_param carries the seat position (HvacSeatCoolerPosition_E) and set_value the level (HvacSeatCoolerLevel_E)
+		if ((long_param != CarServer_HvacSeatCoolerActions_HvacSeatCoolerPosition_E_HvacSeatCoolerPosition_FrontLeft) &&
+			(long_param != CarServer_HvacSeatCoolerActions_HvacSeatCoolerPosition_E_HvacSeatCoolerPosition_FrontRight))
+		{
+			ESP_LOGE (TAG, "Tag type %i, invalid seat cooler position %" PRIu64, which_tag, long_param);
+			return TeslaBLE::TeslaBLE_Status_E_ERROR_INTERNAL;
+		}
+		if ((set_value < CarServer_HvacSeatCoolerActions_HvacSeatCoolerLevel_E_HvacSeatCoolerLevel_Off) ||
+			(set_value > CarServer_HvacSeatCoolerActions_HvacSeatCoolerLevel_E_HvacSeatCoolerLevel_High))
+		{
+			ESP_LOGE (TAG, "Tag type %i, unexpected seat cooler set_value received %" PRId32, which_tag, set_value);
+			return TeslaBLE::TeslaBLE_Status_E_ERROR_INTERNAL;
+		}
+		actions_seat_cooler_action_ = CarServer_HvacSeatCoolerActions_HvacSeatCoolerAction_init_default;
+		actions_seat_cooler_action_.seat_position = static_cast<CarServer_HvacSeatCoolerActions_HvacSeatCoolerPosition_E>(long_param);
+		actions_seat_cooler_action_.seat_cooler_level = static_cast<CarServer_HvacSeatCoolerActions_HvacSeatCoolerLevel_E>(set_value);
+
+		// hvacSeatCoolerAction is a repeated field, which nanopb generates as a callback, so encode our single entry here
+		vehicle_action_msg_.hvacSeatCoolerActions.hvacSeatCoolerAction.funcs.encode =
+			[](pb_ostream_t *stream, const pb_field_iter_t *field, const auto *arg) -> bool {
+				const auto *act = static_cast<const CarServer_HvacSeatCoolerActions_HvacSeatCoolerAction*>(*arg);
+				if (!pb_encode_tag_for_field(stream, field))
+					return false;
+				return pb_encode_submessage(stream, CarServer_HvacSeatCoolerActions_HvacSeatCoolerAction_fields, act);
+			};
+		vehicle_action_msg_.hvacSeatCoolerActions.hvacSeatCoolerAction.arg = &actions_seat_cooler_action_;
+		break;
+	}
 	case CarServer_VehicleAction_autoSeatClimateAction_tag:
 	{
 		vehicle_action_msg_.autoSeatClimateAction = CarServer_AutoSeatClimateAction_init_default;

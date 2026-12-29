@@ -70,6 +70,8 @@ tesla_ble_vehicle:
   seat_heater_rear_left: sel_seat_heater_rear_left
   seat_heater_rear_center: sel_seat_heater_rear_center
   seat_heater_rear_right: sel_seat_heater_rear_right
+  seat_cooler_front_left: sel_seat_cooler_front_left
+  seat_cooler_front_right: sel_seat_cooler_front_right
   update_interval: 10s # default
   post_wake_poll_time: 300 # How long to poll for data after car awakes (s)
   poll_data_period: 60 # Normal period when polling for data when not asleep (s)
@@ -885,7 +887,62 @@ select:
           level: !lambda 'return x;'
     disabled_by_default: true
 
+  - platform: template
+    name: "Front left seat cooling"
+    id: sel_seat_cooler_front_left
+    icon: mdi:car-seat-cooler
+    options: *seat_heater_options_rear
+    initial_option: "Unknown"
+    set_action:
+      - script.execute:
+          id: set_seat_cooler
+          seat: !lambda 'return CarServer_HvacSeatCoolerActions_HvacSeatCoolerPosition_E_HvacSeatCoolerPosition_FrontLeft;'
+          level: !lambda 'return x;'
+    disabled_by_default: true
+
+  - platform: template
+    name: "Front right seat cooling"
+    id: sel_seat_cooler_front_right
+    icon: mdi:car-seat-cooler
+    options: *seat_heater_options_rear
+    initial_option: "Unknown"
+    set_action:
+      - script.execute:
+          id: set_seat_cooler
+          seat: !lambda 'return CarServer_HvacSeatCoolerActions_HvacSeatCoolerPosition_E_HvacSeatCoolerPosition_FrontRight;'
+          level: !lambda 'return x;'
+    disabled_by_default: true
+
 script:
+# Reduce repetition in seat cooler configuration
+  - id: set_seat_cooler
+    parameters:
+      seat: int
+      level: string
+    then:
+      - if:
+          condition:
+            lambda: 'return level != "Off" && level != "Unknown" && id(climate_car).mode == climate::CLIMATE_MODE_OFF;'
+          then:
+            - climate.control:
+                id: climate_car
+                mode: HEAT_COOL
+
+      - lambda: |-
+          if (level == "Unknown") return;
+
+          int cooler_level = CarServer_HvacSeatCoolerActions_HvacSeatCoolerLevel_E_HvacSeatCoolerLevel_Off;
+          if (level == "Low")
+            cooler_level = CarServer_HvacSeatCoolerActions_HvacSeatCoolerLevel_E_HvacSeatCoolerLevel_Low;
+          else if (level == "Medium")
+            cooler_level = CarServer_HvacSeatCoolerActions_HvacSeatCoolerLevel_E_HvacSeatCoolerLevel_Med;
+          else if (level == "High")
+            cooler_level = CarServer_HvacSeatCoolerActions_HvacSeatCoolerLevel_E_HvacSeatCoolerLevel_High;
+
+          id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage(
+            tesla_ble_vehicle::BLE_CarServer_VehicleAction::SET_SEAT_COOLER,
+            cooler_level, seat);
+
 # Reduce repetition in seat heater configuration
   - id: set_seat_heater
     parameters:
