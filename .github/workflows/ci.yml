@@ -81,16 +81,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.13"
-      - name: Install ESPHome
-        run: pip install -r requirements.txt
       - name: Mock secrets.yaml from example
         run: cp secrets.yaml.example secrets.yaml
-      # Only validates the configuration, which is enough to find a wrong id or filter
+      # Only validates the configuration, which is enough to find a wrong id or filter.
+      # Uses the official ESPHome image, with the version in requirements.txt.
       - name: Validate the configuration with each language
         run: |
+          version=$(grep esphome requirements.txt | cut -d'=' -f3)
           failed=0
           for file in packages/language_*.yml; do
             language=$(basename "$file" .yml)
@@ -110,7 +107,7 @@ jobs:
             client: !include packages/client.yml
             language: !include $file
           EOF
-            if esphome config "ci-$language.yml" > "$language.log" 2>&1; then
+            if docker run --rm -v "$PWD:/config" "ghcr.io/esphome/esphome:$version" config "ci-$language.yml" > "$language.log" 2>&1; then
               echo "$language: OK"
             else
               echo "::error file=$file::$language is not valid"
