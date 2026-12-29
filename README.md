@@ -80,7 +80,7 @@ There are two categories, those available even when asleep and those only when a
   - Boot state (open/closed)
   - Charge current (Amps)
   - Charge distance added (miles)
-  - Charge energy added (kWh)
+  - Charge energy added (kWh). As measured by the car for the current or last charging session. It can be used in the Home Assistant Energy dashboard: it goes back to 0 on each new session, which Home Assistant handles. It is the energy added to the battery, so charging losses are not included, and it also counts charging away from home once the car is back in range.
   - Charging flap (open/closed)
   - Charge level (%)
   - Charge limit (%)
