@@ -167,6 +167,22 @@ tesla_ble_vehicle:
   windows_state:
     id: "windows_state"
     name: "Windows"
+  front_driver_window:
+    id: "front_driver_window"
+    name: "Front driver window"
+    disabled_by_default: true
+  front_passenger_window:
+    id: "front_passenger_window"
+    name: "Front passenger window"
+    disabled_by_default: true
+  rear_driver_window:
+    id: "rear_driver_window"
+    name: "Rear driver window"
+    disabled_by_default: true
+  rear_passenger_window:
+    id: "rear_passenger_window"
+    name: "Rear passenger window"
+    disabled_by_default: true
   tpms_pressure_fl:
     id: "tpms_pressure_fl"
     name: "Tyre pressure front left"

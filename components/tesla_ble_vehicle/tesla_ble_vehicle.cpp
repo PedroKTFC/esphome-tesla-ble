@@ -2043,6 +2043,14 @@ namespace esphome::tesla_ble_vehicle
                                          closures_state.optional_window_open_passenger_front.window_open_passenger_front ||
                                          closures_state.optional_window_open_driver_rear.window_open_driver_rear ||
                                          closures_state.optional_window_open_passenger_rear.window_open_passenger_rear);}, "windows state");
+            publish_which_sensor (closures_state.which_optional_window_open_driver_front, BinarySensorId::FrontDriverWindow,
+                                  [&]() {return closures_state.optional_window_open_driver_front.window_open_driver_front;}, "front driver window");
+            publish_which_sensor (closures_state.which_optional_window_open_passenger_front, BinarySensorId::FrontPassengerWindow,
+                                  [&]() {return closures_state.optional_window_open_passenger_front.window_open_passenger_front;}, "front passenger window");
+            publish_which_sensor (closures_state.which_optional_window_open_driver_rear, BinarySensorId::RearDriverWindow,
+                                  [&]() {return closures_state.optional_window_open_driver_rear.window_open_driver_rear;}, "rear driver window");
+            publish_which_sensor (closures_state.which_optional_window_open_passenger_rear, BinarySensorId::RearPassengerWindow,
+                                  [&]() {return closures_state.optional_window_open_passenger_rear.window_open_passenger_rear;}, "rear passenger window");
             publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));
           }
           else if (carserver_response.response_msg.vehicleData.has_tire_pressure_state)
