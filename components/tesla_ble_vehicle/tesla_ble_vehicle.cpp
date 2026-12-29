@@ -1946,6 +1946,8 @@ namespace esphome::tesla_ble_vehicle
                                   [&]() {return lookup_charging_state(charging_state_raw_);}, "charging state");
             publish_which_sensor (charge_state.has_charge_port_latch, TextSensorId::ChargePortLatchState,
                                   [&]() {return lookup_charge_port_latch_state (charge_state.charge_port_latch.which_type);}, "charge port latch");
+            publish_which_sensor (charge_state.which_optional_charge_limit_reason, TextSensorId::ChargeLimitReason,
+                                  [&]() {return lookup_charge_limit_reason (charge_state.optional_charge_limit_reason.charge_limit_reason);}, "charge limit reason");
             publish_which_sensor (charge_state.which_optional_charge_port_door_open, BinarySensorId::IsChargeFlapOpen,
                                   [&]() {return charge_state.optional_charge_port_door_open.charge_port_door_open;}, "charge flap");
             publishSensor (TextSensorId::LastUpdate, ctime(&timestamp));

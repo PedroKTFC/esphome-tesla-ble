@@ -61,6 +61,16 @@ tesla_ble_vehicle:
           - "Complete -> Completada"
           - "Stopped -> Detenida"
           - "No Power -> Sin alimentación"
+  charge_limit_reason:
+    name: "Motivo del límite de carga"
+    filters:
+      - substitute:
+          - "None -> Ninguno"
+          - "Charger -> Cargador"
+          - "Low battery temperature -> Batería fría"
+          - "High charge level -> Nivel de batería alto"
+          - "Cabin -> Habitáculo"
+          - "Unknown -> Desconocido"
   charge_port_latch_state:
     name: "Pestillo del puerto de carga"
     filters:

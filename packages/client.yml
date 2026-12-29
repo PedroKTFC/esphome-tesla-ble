@@ -151,6 +151,10 @@ tesla_ble_vehicle:
     id: "charge_port_latch_state"
     name: "Charge port latch state"
     disabled_by_default: true
+  charge_limit_reason:
+    id: "charge_limit_reason"
+    name: "Charge limit reason"
+    disabled_by_default: true
   last_update:
     id: "last_update"
     name: "Last update"
