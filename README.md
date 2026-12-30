@@ -115,6 +115,7 @@ There are two categories, those available even when asleep and those only when a
   - Tyre pressures (bar). The four sensors - front left, front right, rear left, rear right - are disabled by default.
   - Tyre pressure warning (the wheels for which the car reports a low pressure warning, or None). Disabled by default. 
   - Windows (open/closed)
+  - Each window (open/closed). The four sensors - front driver, front passenger, rear driver, rear passenger - are disabled by default.
 
 ### Combining software update sensors into a single sensor with attributes
 

@@ -272,6 +272,10 @@ namespace esphome
             IsPreconditioning,
 #endif // BUILD_SCHEDULES
             WindowsState,
+            FrontDriverWindow,
+            FrontPassengerWindow,
+            RearDriverWindow,
+            RearPassengerWindow,
             SoftwareUpdateAvailable,
             Count
         };

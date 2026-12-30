@@ -75,6 +75,14 @@ tesla_ble_vehicle:
     name: "Temperatura exterior"
   windows_state:
     name: "Ventanillas"
+  front_driver_window:
+    name: "Ventanilla delantera del conductor"
+  front_passenger_window:
+    name: "Ventanilla delantera del acompañante"
+  rear_driver_window:
+    name: "Ventanilla trasera del lado conductor"
+  rear_passenger_window:
+    name: "Ventanilla trasera del lado acompañante"
   tpms_pressure_fl:
     name: "Presión rueda delantera izquierda"
   tpms_pressure_fr:
