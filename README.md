@@ -7,6 +7,8 @@
 
 This project [PedroKTFC/esphome-tesla-ble](https://github.com/PedroKTFC/esphome-tesla-ble) lets you use an ESP32 device to manage charging a Tesla vehicle over BLE. It is a fork of the [yoziru/esphome-tesla-ble](http://github.com/yoziru/esphome-tesla-ble) and uses a similar fork of the [yoziru/tesla-ble](http://github.com/yoziru/tesla-ble) library.
 
+The images below show some of the sensors and controls available. There are now so many that updated images would become hard to read but there is a complete list [below](https://github.com/PedroKTFC/esphome-tesla-ble/blob/mdev/README.md#features).
+
 | Controls | Sensors-1 | Sensors-2| Diagnostic |
 | - | - | - | - |
 | <img src="./docs/ha-controls.png"> | <img src="./docs/ha-sensors1.png"> | <img src="./docs/ha-sensors2.png"> | <img src="./docs/ha-diagnostic.png"> |
