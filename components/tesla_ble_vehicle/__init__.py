@@ -2,7 +2,7 @@ import esphome.codegen as cg
 import esphome.config_validation as cv
 from esphome.core import CORE
 from esphome.components import ble_client, binary_sensor, text_sensor, sensor, switch, select
-from esphome.const import CONF_ID, STATE_CLASS_MEASUREMENT, CONF_ESPHOME, CONF_BUILD_FLAGS
+from esphome.const import CONF_ID, STATE_CLASS_MEASUREMENT, STATE_CLASS_TOTAL_INCREASING, CONF_ESPHOME, CONF_BUILD_FLAGS
 from enum import Enum, auto
 from dataclasses import dataclass
 from typing import Dict, Any
@@ -88,7 +88,7 @@ SENSORS = {
     "charge_distance_added": numeric (NumericSensorId.ChargeDistanceAdded,
         icon = "mdi:map-marker-distance", device_class = sensor.DEVICE_CLASS_DISTANCE, accuracy_decimals = 2, unit_of_measurement = "mi",),
     "charge_energy_added": numeric (NumericSensorId.ChargeEnergyAdded,
-        icon = "mdi:battery-positive", device_class = sensor.DEVICE_CLASS_ENERGY_STORAGE, accuracy_decimals = 2, unit_of_measurement = "kWh",),
+        icon = "mdi:battery-positive", device_class = sensor.DEVICE_CLASS_ENERGY, state_class = STATE_CLASS_TOTAL_INCREASING, accuracy_decimals = 2, unit_of_measurement = "kWh",),
     "charge_current": numeric (NumericSensorId.ChargeCurrent,
         icon = ICON_CURRENT_AC, device_class = sensor.DEVICE_CLASS_CURRENT, unit_of_measurement = "A",),
     "charge_voltage": numeric (NumericSensorId.ChargeVoltage,
