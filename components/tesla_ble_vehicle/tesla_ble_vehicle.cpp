@@ -1674,6 +1674,10 @@ namespace esphome::tesla_ble_vehicle
         seat_heater_rear_center_select_->publish_state("Unknown");
       if (seat_heater_rear_right_select_)
         seat_heater_rear_right_select_->publish_state("Unknown");
+      if (seat_cooler_front_left_select_)
+        seat_cooler_front_left_select_->publish_state("Unknown");
+      if (seat_cooler_front_right_select_)
+        seat_cooler_front_right_select_->publish_state("Unknown");
       if (climate_ != nullptr)
         climate_->set_unknown();
       infotainment_state_unknown_ = true;
@@ -2017,6 +2021,11 @@ namespace esphome::tesla_ble_vehicle
             // Rear right
             publish_which_sensor (climate_state.which_optional_seat_heater_rear_right, seat_heater_rear_right_select_,
                                   [&]() {return lookup_seat_heater_level (climate_state.optional_seat_heater_rear_right.seat_heater_rear_right);}, "rear right seat heater");
+            // Front seat cooling, only reported by cars with ventilated seats. It uses the same 0-3 levels as the heaters.
+            publish_which_sensor (climate_state.which_optional_seat_fan_front_left, seat_cooler_front_left_select_,
+                                  [&]() {return lookup_seat_heater_level (climate_state.optional_seat_fan_front_left.seat_fan_front_left);}, "front left seat cooling");
+            publish_which_sensor (climate_state.which_optional_seat_fan_front_right, seat_cooler_front_right_select_,
+                                  [&]() {return lookup_seat_heater_level (climate_state.optional_seat_fan_front_right.seat_fan_front_right);}, "front right seat cooling");
             if (climate_ != nullptr)
               climate_->update_from_climate_state(climate_state);
 #ifdef BUILD_SCHEDULES

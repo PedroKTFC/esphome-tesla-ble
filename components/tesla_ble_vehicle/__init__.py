@@ -67,6 +67,8 @@ CONF_SEAT_HEATER_FRONT_RIGHT    = "seat_heater_front_right"
 CONF_SEAT_HEATER_REAR_LEFT      = "seat_heater_rear_left"
 CONF_SEAT_HEATER_REAR_CENTER    = "seat_heater_rear_center"
 CONF_SEAT_HEATER_REAR_RIGHT     = "seat_heater_rear_right"
+CONF_SEAT_COOLER_FRONT_LEFT     = "seat_cooler_front_left"
+CONF_SEAT_COOLER_FRONT_RIGHT    = "seat_cooler_front_right"
 
 SENSORS = {
     "is_asleep": binary (BinarySensorId.IsAsleep,
@@ -221,6 +223,8 @@ schema_dict[cv.Optional(CONF_SEAT_HEATER_FRONT_RIGHT)] = cv.use_id(select.Select
 schema_dict[cv.Optional(CONF_SEAT_HEATER_REAR_LEFT)] = cv.use_id(select.Select)
 schema_dict[cv.Optional(CONF_SEAT_HEATER_REAR_CENTER)] = cv.use_id(select.Select)
 schema_dict[cv.Optional(CONF_SEAT_HEATER_REAR_RIGHT)] = cv.use_id(select.Select)
+schema_dict[cv.Optional(CONF_SEAT_COOLER_FRONT_LEFT)] = cv.use_id(select.Select)
+schema_dict[cv.Optional(CONF_SEAT_COOLER_FRONT_RIGHT)] = cv.use_id(select.Select)
 
 for key, spec in SENSORS.items():
     builder = SENSOR_TYPES_INFO[spec.type]["schema"]
@@ -281,6 +285,12 @@ async def to_code(config):
     if CONF_SEAT_HEATER_REAR_RIGHT in config:
         sel = await cg.get_variable(config[CONF_SEAT_HEATER_REAR_RIGHT])
         cg.add(var.set_seat_heater_rear_right_select(sel))
+    if CONF_SEAT_COOLER_FRONT_LEFT in config:
+        sel = await cg.get_variable(config[CONF_SEAT_COOLER_FRONT_LEFT])
+        cg.add(var.set_seat_cooler_front_left_select(sel))
+    if CONF_SEAT_COOLER_FRONT_RIGHT in config:
+        sel = await cg.get_variable(config[CONF_SEAT_COOLER_FRONT_RIGHT])
+        cg.add(var.set_seat_cooler_front_right_select(sel))
         
     # 🔁 Auto-register all sensors
     build_schedules = _has_flag("BUILD_SCHEDULES")

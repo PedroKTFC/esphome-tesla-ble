@@ -243,3 +243,7 @@ select:
     name: "Calefacción asiento trasero central"
   - id: !extend sel_seat_heater_rear_right
     name: "Calefacción asiento trasero derecho"
+  - id: !extend sel_seat_cooler_front_left
+    name: "Ventilación asiento delantero izquierdo"
+  - id: !extend sel_seat_cooler_front_right
+    name: "Ventilación asiento delantero derecho"

@@ -82,6 +82,7 @@ namespace esphome
 #endif // BUILD_SCHEDULES
             SET_SEAT_HEATER,
             SET_AUTO_SEAT_CLIMATE,
+            SET_SEAT_COOLER,
             GET_SOFTWARE_UPDATE_STATE,
             SET_CLIMATE_KEEPER,
             _COUNT  // sentinel value to get count of entries
@@ -167,6 +168,7 @@ namespace esphome
 #endif // BUILD_SCHEDULES
             {BLE_CarServer_VehicleAction::SET_SEAT_HEATER,                  "setSeatHeater",             AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_hvacSeatHeaterActions_tag,              GetOnSet::GetClimateState,        0},
             {BLE_CarServer_VehicleAction::SET_AUTO_SEAT_CLIMATE,            "setAutoSeatClimate",        AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_autoSeatClimateAction_tag,              GetOnSet::GetClimateState,        0},
+            {BLE_CarServer_VehicleAction::SET_SEAT_COOLER,                  "setSeatCooler",             AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_hvacSeatCoolerActions_tag,              GetOnSet::GetClimateState,        0},
             {BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE,        "getSoftwareUpdateState",    AllowedMsg::GetVehicleDataMessage, CarServer_GetVehicleData_getSoftwareUpdateState_tag,           GetOnSet::Invalid,               13},
             {BLE_CarServer_VehicleAction::SET_CLIMATE_KEEPER,               "setClimateKeeper",          AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_hvacClimateKeeperAction_tag,            GetOnSet::GetClimateState,        0},
         }};
@@ -350,6 +352,7 @@ namespace esphome
             unsigned char static_message_buffer_[UniversalMessage_RoutableMessage_size];
             CarServer_Action actions_action_message_;
             CarServer_HvacSeatHeaterActions_HvacSeatHeaterAction actions_seat_heater_action_;
+            CarServer_HvacSeatCoolerActions_HvacSeatCoolerAction actions_seat_cooler_action_;
             CarServer_AutoSeatClimateAction_CarSeat actions_auto_seat_climate_carseat_;
             /*
             * Tracks the Infotainment connection status. In theory it goes Unknown when the car is away but it can also happen if the
@@ -540,11 +543,17 @@ namespace esphome
             void set_seat_heater_rear_right_select (select::Select *sel) {
                 seat_heater_rear_right_select_ = sel;
             }
+            void set_seat_cooler_front_left_select (select::Select *sel) {
+                seat_cooler_front_left_select_ = sel;
+            }
+            void set_seat_cooler_front_right_select (select::Select *sel) {
+                seat_cooler_front_right_select_ = sel;
+            }
             void set_climate (TeslaBLEClimate *climate) {
                 climate_ = climate;
             }
             inline static constexpr std::array<std::pair<int, const char*>, 4> SEAT_HEATER_LEVEL_MAP {{
-                // The car reports seat heater levels as plain integers in ClimateState (there are no tag constants for them)
+                // The car reports seat heater and seat cooler levels as plain integers in ClimateState (there are no tag constants for them)
                 {0, "Off"},
                 {1, "Low"},
                 {2, "Medium"},
@@ -714,6 +723,8 @@ namespace esphome
             select::Select  *seat_heater_rear_left_select_{nullptr};
             select::Select  *seat_heater_rear_center_select_{nullptr};
             select::Select  *seat_heater_rear_right_select_{nullptr};
+            select::Select  *seat_cooler_front_left_select_{nullptr};
+            select::Select  *seat_cooler_front_right_select_{nullptr};
             TeslaBLEClimate *climate_{nullptr};
             std::vector<unsigned char> ble_read_buffer_;
 
