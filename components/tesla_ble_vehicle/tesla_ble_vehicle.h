@@ -294,6 +294,7 @@ namespace esphome
             FrontTrunkClosureState,
             RearTrunkClosureState,
             TyrePressureWarning,
+            ChargeLimitReason,
             Count
         };
         enum class NumericSensorId : uint8_t {
@@ -612,6 +613,23 @@ namespace esphome
                         return entry.second;
                 }
                 return "Charging state look up error";
+            }
+            inline static constexpr std::pair<int, const char*> CHARGE_LIMIT_REASON_MAP[] = {
+                {CarServer_ChargeState_ChargeLimitReason_ChargeLimitReasonUnknown,     "Unknown"},
+                {CarServer_ChargeState_ChargeLimitReason_ChargeLimitReasonNone,        "None"},
+                {CarServer_ChargeState_ChargeLimitReason_ChargeLimitReasonEvse,        "Charger"},
+                {CarServer_ChargeState_ChargeLimitReason_ChargeLimitReasonBattTempLow, "Low battery temperature"},
+                {CarServer_ChargeState_ChargeLimitReason_ChargeLimitReasonHighSoc,     "High charge level"},
+                {CarServer_ChargeState_ChargeLimitReason_ChargeLimitReasonCabin,       "Cabin"},
+            };
+            std::string lookup_charge_limit_reason (int reason)
+            {
+                for (const auto& entry : CHARGE_LIMIT_REASON_MAP)
+                {
+                    if (entry.first == reason)
+                        return entry.second;
+                }
+                return "Charge limit reason look up error";
             }
             inline static constexpr std::pair<int, const char*> CHARGE_PORT_LATCH_STATE_MAP[] = {
                 {CarServer_ChargePortLatchState_SNA_tag,        "SNA"},
