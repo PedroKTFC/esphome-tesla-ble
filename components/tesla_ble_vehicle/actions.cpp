@@ -149,6 +149,15 @@ int TeslaBLEVehicle::actions_buildCarServerVehicleActionMessage (
 		vehicle_action_msg_.vehicleControlHonkHornAction             = CarServer_VehicleControlHonkHornAction_init_default;
 		vehicle_action_msg_.vehicleControlHonkHornAction.dummy_field = 1;
 		break;
+	case CarServer_VehicleAction_vehicleControlScheduleSoftwareUpdateAction_tag:
+		// set_value is the delay in seconds before the installation starts (0 = as soon as the car allows it)
+		vehicle_action_msg_.vehicleControlScheduleSoftwareUpdateAction            = CarServer_VehicleControlScheduleSoftwareUpdateAction_init_default;
+		vehicle_action_msg_.vehicleControlScheduleSoftwareUpdateAction.offset_sec = set_value;
+		break;
+	case CarServer_VehicleAction_vehicleControlCancelSoftwareUpdateAction_tag:
+		vehicle_action_msg_.vehicleControlCancelSoftwareUpdateAction             = CarServer_VehicleControlCancelSoftwareUpdateAction_init_default;
+		vehicle_action_msg_.vehicleControlCancelSoftwareUpdateAction.dummy_field = 1;
+		break;
 	case CarServer_VehicleAction_vehicleControlWindowAction_tag:
 		vehicle_action_msg_.vehicleControlWindowAction = CarServer_VehicleControlWindowAction_init_default;
 		if (set_value == 1)

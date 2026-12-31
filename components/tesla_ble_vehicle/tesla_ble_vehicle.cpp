@@ -430,6 +430,9 @@ namespace esphome::tesla_ble_vehicle
             case GetOnSet::GetClosureState:
               sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_CLOSURES_STATE, 0);
               break;
+            case GetOnSet::GetSoftwareUpdateState:
+              sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE, 0);
+              break;
 #ifdef BUILD_SCHEDULES
             case GetOnSet::GetChargeScheduleState:
               sendCarServerVehicleActionMessage (BLE_CarServer_VehicleAction::GET_CHARGE_SCHEDULE_STATE, 0);
