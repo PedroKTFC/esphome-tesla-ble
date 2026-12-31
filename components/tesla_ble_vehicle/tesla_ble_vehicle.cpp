@@ -2233,7 +2233,7 @@ namespace esphome::tesla_ble_vehicle
     }
   int TeslaBLEVehicle::handleVCSECVehicleStatus (const VCSEC_VehicleStatus &vehicleStatus)
     {
-      if (infotainment_state_unknown_)
+      if (infotainment_state_unknown_ && this->key_role_ != Keys_Role_ROLE_VEHICLE_MONITOR) // A read only key cannot wake the car
       { // Infotainment sensors are Unknown but VCSEC data is arriving and car must be present so likely connection dropped and recovered.
         uint32_t now = millis();
         if ((now - last_wake_attempt_) > WAKE_COOLDOWN)
