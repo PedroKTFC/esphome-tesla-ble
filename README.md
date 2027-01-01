@@ -330,6 +330,8 @@ tesla_ble_vehicle:
   key_role: charging_manager # default: driver
 ```
 
+If you only want the sensors, use `key_role: vehicle_monitor`. This is a **read only** role: the car's data can be read but commands are not allowed. The controls are still shown in Home Assistant but will not work, and the ESP32 does not wake the car by itself, so sensors that need the car awake only update when something else wakes it.
+
 Notes:
 
 - The role is fixed when the key is paired. To change it, first remove the existing key in the car (Controls > Locks), then pair again. Pairing again without removing it keeps the key's original role.

@@ -379,6 +379,15 @@ namespace esphome
             void dump_config() override;
             void set_vin(const char *vin);
             void set_key_role(Keys_Role key_role) { this->key_role_ = key_role; }
+            const char *key_role_name() const
+            {
+                switch (this->key_role_)
+                {
+                case Keys_Role_ROLE_CHARGING_MANAGER: return "charging_manager";
+                case Keys_Role_ROLE_VEHICLE_MONITOR:  return "vehicle_monitor";
+                default:                              return "driver";
+                }
+            }
             void load_polling_parameters (const int post_wake_poll_time, const int poll_data_period,
                                           const int poll_asleep_period, const int poll_charging_period,
                                           const int ble_disconnected_min_time, const int fast_poll_if_unlocked,

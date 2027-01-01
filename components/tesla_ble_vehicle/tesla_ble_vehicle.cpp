@@ -27,7 +27,7 @@ namespace esphome::tesla_ble_vehicle
   void TeslaBLEVehicle::dump_config()
     {
       ESP_LOGCONFIG(TAG, "Tesla BLE Vehicle:");
-      ESP_LOGCONFIG(TAG, "  Key role: %s", this->key_role_ == Keys_Role_ROLE_CHARGING_MANAGER ? "charging_manager" : "driver");
+      ESP_LOGCONFIG(TAG, "  Key role: %s", this->key_role_name());
       LOG_BINARY_SENSOR("  ", "Asleep Sensor", binary_sensors_[static_cast<size_t>(BinarySensorId::IsAsleep)]);
     }
     TeslaBLEVehicle::TeslaBLEVehicle() : tesla_ble_client_(new TeslaBLE::Client{})
@@ -1281,14 +1281,8 @@ namespace esphome::tesla_ble_vehicle
       // Role is set by the key_role option (default driver). ROLE_CHARGING_MANAGER cannot unlock or drive the car.
       // Wake was originally not supported for it (works on current firmware, older firmware may reject it):
       // https://github.com/teslamotors/vehicle-command/issues/232#issuecomment-2181503570
-      if (this->key_role_ == Keys_Role_ROLE_CHARGING_MANAGER)
-      {
-        ESP_LOGI(TAG, "Requesting key role: charging manager (no unlock/drive)");
-      }
-      else
-      {
-        ESP_LOGI(TAG, "Requesting key role: driver");
-      }
+      // ROLE_VEHICLE_MONITOR is read only.
+      ESP_LOGI(TAG, "Requesting key role: %s", this->key_role_name());
       int return_code = tesla_ble_client_->buildWhiteListMessage(this->key_role_, VCSEC_KeyFormFactor_KEY_FORM_FACTOR_CLOUD_KEY, whitelist_message_buffer, &whitelist_message_length);
       if (return_code != 0)
       {
@@ -1478,6 +1472,11 @@ namespace esphome::tesla_ble_vehicle
     }
   int TeslaBLEVehicle::wakeVehicle()
     {
+      if (this->key_role_ == Keys_Role_ROLE_VEHICLE_MONITOR)
+      {
+        ESP_LOGD(TAG, "Not waking vehicle: the vehicle_monitor key role is read only");
+        return 0;
+      }
       ESP_LOGI(TAG, "Waking vehicle");
       if (binary_sensors_[static_cast<size_t>(BinarySensorId::IsAsleep)]->state == false)
       {
@@ -2244,7 +2243,7 @@ namespace esphome::tesla_ble_vehicle
     }
   int TeslaBLEVehicle::handleVCSECVehicleStatus (const VCSEC_VehicleStatus &vehicleStatus)
     {
-      if (infotainment_state_unknown_)
+      if (infotainment_state_unknown_ && this->key_role_ != Keys_Role_ROLE_VEHICLE_MONITOR) // A read only key cannot wake the car
       { // Infotainment sensors are Unknown but VCSEC data is arriving and car must be present so likely connection dropped and recovered.
         uint32_t now = millis();
         if ((now - last_wake_attempt_) > WAKE_COOLDOWN)
