@@ -26,6 +26,12 @@ jobs:
             board: esp32-c6-devkitm-1
             variant: esp32c6
             flash_size: 8MB
+          # The optional packages are not in the example configuration, so build them all together once
+          - target: optional packages
+            board: esp32-s3-devkitc-1
+            variant: esp32s3
+            flash_size: 8MB
+            extra_packages: schedules evcc charging-freshness language_es
     steps:
       - uses: actions/checkout@v7
       - name: Mock secrets.yaml from example
@@ -33,6 +39,8 @@ jobs:
       # Same packages as tesla-ble.example.yml, but taken from this checkout
       # (packages and components) so that the changes in the PR are what gets built.
       - name: Create the configuration to build
+        env:
+          EXTRA_PACKAGES: ${{ matrix.extra_packages }}
         run: |
           cat > ci-build.yml <<EOF
           substitutions:
@@ -53,6 +61,9 @@ jobs:
             client: !include packages/client.yml
             listener: !include packages/listener.yml
           EOF
+          for package in $EXTRA_PACKAGES; do
+            echo "  $package: !include packages/$package.yml" >> ci-build.yml
+          done
       - name: Get ESPHome version
         id: get_esphome_version
         # read esphome version from requirements.txt
@@ -64,3 +75,44 @@ jobs:
         with:
           yaml-file: ci-build.yml
           version: ${{ steps.get_esphome_version.outputs.esphome_version }}
+
+  languages:
+    name: Checking languages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Mock secrets.yaml from example
+        run: cp secrets.yaml.example secrets.yaml
+      # Only validates the configuration, which is enough to find a wrong id or filter.
+      # Uses the official ESPHome image, with the version in requirements.txt.
+      - name: Validate the configuration with each language
+        run: |
+          version=$(grep esphome requirements.txt | cut -d'=' -f3)
+          failed=0
+          for file in packages/language_*.yml; do
+            language=$(basename "$file" .yml)
+            cat > "ci-$language.yml" <<EOF
+          substitutions:
+            friendly_name: Tesla BLE
+            device_name: tesla-ble
+            charging_amps_max: "32"
+            tesla_ble_component: components
+            ble_mac_address: !secret ble_mac_address
+            tesla_vin: !secret tesla_vin
+
+          packages:
+            base: !include packages/base.yml
+            common: !include packages/common.yml
+            project: !include packages/project.yml
+            client: !include packages/client.yml
+            language: !include $file
+          EOF
+            if docker run --rm -v "$PWD:/config" "ghcr.io/esphome/esphome:$version" config "ci-$language.yml" > "$language.log" 2>&1; then
+              echo "$language: OK"
+            else
+              echo "::error file=$file::$language is not valid"
+              tail -n 40 "$language.log"
+              failed=1
+            fi
+          done
+          exit "$failed"
