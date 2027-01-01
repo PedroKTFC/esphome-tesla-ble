@@ -158,6 +158,10 @@ button:
     name: "Pista siguiente"
   - id: !extend btn_media_previous_track
     name: "Pista anterior"
+  - id: !extend btn_install_software_update
+    name: "Instalar actualización de software"
+  - id: !extend btn_cancel_software_update
+    name: "Cancelar actualización de software"
   - id: !extend btn_regenerate_key
     name: "Regenerar llave"
   - id: !extend btn_force_data_update

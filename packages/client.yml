@@ -334,6 +334,26 @@ button:
       - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::MEDIA_PREVIOUS_TRACK, 0);
     disabled_by_default: true
   - platform: template
+    id: btn_install_software_update
+    name: Install software update
+    icon: mdi:car-cog
+    on_press:
+      - lambda: |-
+          // The raw state is the one before the filters, so this also works with the language packages
+          if (id(software_update_state).get_raw_state() != "Available") {
+            ESP_LOGW ("software_update", "Not installing: the car has not reported an update ready to install (state: %s)", id(software_update_state).get_raw_state().c_str());
+            return;
+          }
+          id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::INSTALL_SOFTWARE_UPDATE, 0);
+    disabled_by_default: true
+  - platform: template
+    id: btn_cancel_software_update
+    name: Cancel software update
+    icon: mdi:cancel
+    on_press:
+      - lambda: id(tesla_ble_vehicle_id)->sendCarServerVehicleActionMessage (tesla_ble_vehicle::BLE_CarServer_VehicleAction::CANCEL_SOFTWARE_UPDATE, 0);
+    disabled_by_default: true
+  - platform: template
     id: btn_regenerate_key
     name: Regenerate key
     icon: mdi:key-change

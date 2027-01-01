@@ -84,6 +84,8 @@ namespace esphome
             SET_AUTO_SEAT_CLIMATE,
             GET_SOFTWARE_UPDATE_STATE,
             SET_CLIMATE_KEEPER,
+            INSTALL_SOFTWARE_UPDATE,
+            CANCEL_SOFTWARE_UPDATE,
             _COUNT  // sentinel value to get count of entries
         };
         enum class AllowedMsg // The type of messages to send
@@ -104,6 +106,7 @@ namespace esphome
             GetDriveState,
             GetLocationState,
             GetClosureState,
+            GetSoftwareUpdateState,
 #ifdef BUILD_SCHEDULES
             GetChargeScheduleState,
             GetPreconditionScheduleState,
@@ -169,6 +172,8 @@ namespace esphome
             {BLE_CarServer_VehicleAction::SET_AUTO_SEAT_CLIMATE,            "setAutoSeatClimate",        AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_autoSeatClimateAction_tag,              GetOnSet::GetClimateState,        0},
             {BLE_CarServer_VehicleAction::GET_SOFTWARE_UPDATE_STATE,        "getSoftwareUpdateState",    AllowedMsg::GetVehicleDataMessage, CarServer_GetVehicleData_getSoftwareUpdateState_tag,           GetOnSet::Invalid,               13},
             {BLE_CarServer_VehicleAction::SET_CLIMATE_KEEPER,               "setClimateKeeper",          AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_hvacClimateKeeperAction_tag,            GetOnSet::GetClimateState,        0},
+            {BLE_CarServer_VehicleAction::INSTALL_SOFTWARE_UPDATE,          "installSoftwareUpdate",     AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_vehicleControlScheduleSoftwareUpdateAction_tag, GetOnSet::GetSoftwareUpdateState, 0},
+            {BLE_CarServer_VehicleAction::CANCEL_SOFTWARE_UPDATE,           "cancelSoftwareUpdate",      AllowedMsg::VehicleActionMessage,  CarServer_VehicleAction_vehicleControlCancelSoftwareUpdateAction_tag,   GetOnSet::GetSoftwareUpdateState, 0},
         }};
         static_assert(ACTION_SPECIFICS.size() == static_cast<std::size_t>(BLE_CarServer_VehicleAction::_COUNT), "ACTION_SPECIFICS size does not match BLE_CarServer_VehicleAction");
         static const char *const TAG                        = "tesla_ble_vehicle";

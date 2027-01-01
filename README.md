@@ -64,6 +64,8 @@ These are implemented as switches, covers, buttons or numbers. Where indicated, 
 - Media next track (button). This is disabled by default.
 - Media previous track (button). This is disabled by default.
 - Media play/plause (button). This is disabled by default.
+- Install software update (button). Only sends the command when the car has reported an update ready to install (`Software update state` is `Available`). The car cannot be driven while it installs. This is disabled by default.
+- Cancel software update (button). Cancels an installation that is scheduled but has not started yet. This is disabled by default.
 - Low power mode (switch). This is disabled by default. Note the status is not reported by the car so its status is not reliable. Switching it On or Off will nevertheless cause the request to be sent to the car.
 - Keep accessory power on (switch). This is disabled by default. Note the status is not reported by the car so its status is not reliable. Switching it On or Off will nevertheless cause the request to be sent to the car.
 - Cabin overheat protection (selector). Options are `Off, On, Fan, Unknown` (Unknown cannot be selected, it's here purely to enable a status of `Unknown` - a limitation of ESPHome). Note this control also reflects the current status, there is no equivalent sensor. This is disabled by default.
