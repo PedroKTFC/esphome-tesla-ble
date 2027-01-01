@@ -31,7 +31,8 @@ jobs:
             board: esp32-s3-devkitc-1
             variant: esp32s3
             flash_size: 8MB
-            extra_packages: schedules evcc charging-freshness language_es
+            extra_packages: schedules evcc charging-freshness find-car language_es
+            ble_mac_address: '"00:00:00:00:00:00"' # find-car does not need it
     steps:
       - uses: actions/checkout@v7
       - name: Mock secrets.yaml from example
@@ -51,7 +52,7 @@ jobs:
             variant: ${{ matrix.variant }}
             flash_size: ${{ matrix.flash_size }}
             tesla_ble_component: components
-            ble_mac_address: !secret ble_mac_address
+            ble_mac_address: ${{ matrix.ble_mac_address || '!secret ble_mac_address' }}
             tesla_vin: !secret tesla_vin
 
           packages:

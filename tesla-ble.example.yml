@@ -56,6 +56,7 @@ packages:
       - packages/client.yml
   #    - packages/charging-freshness.yml # Optional receipt timestamps for charging watchdogs; see docs/charging-freshness.md
   #    - packages/listener.yml  # Uncomment this to scan find your VIN BLE MAC address
+  #    - packages/find-car.yml # Uncomment this to find the car from its VIN, then ble_mac_address is not needed (new, see README)
   #    - packages/evcc.yml  # Uncomment this if you plan to use the ESP for EVCC charge control
   #    - packages/language_hu.yml # Uncomment this to translate the entity names to your language. If yours is missing, submit a PR here!
   #    - packages/language_de.yml # Uncomment this to translate the entity names to your language. If yours is missing, submit a PR here!

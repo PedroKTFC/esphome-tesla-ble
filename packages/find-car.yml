@@ -1,0 +1,15 @@
+# Optional: finds the car from its VIN, so ble_mac_address is not needed. The address found is saved for the next boot.
+# If ble_mac_address is set it is still the one used, and a warning is logged if the car with this VIN has a different one.
+substitutions:
+  find_car_by_vin: "true"
+
+tesla_ble_listener:
+  id: tesla_ble_listener_id
+  vin: $tesla_vin
+  ble_client_id: ble_tesla_id
+
+# BLE Status normally looks for ble_mac_address, here it uses the car found
+binary_sensor:
+  - id: !extend esphome_tesla_ble_ble_status
+    platform: tesla_ble_listener
+    mac_address: !remove

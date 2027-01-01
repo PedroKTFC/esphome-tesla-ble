@@ -221,7 +221,20 @@ Copy and rename `secrets.yaml.example` to `secrets.yaml` and update it with your
 
 **Note the car's VIN is displayed in the windscreen, the Tesla app and (probably) your registration documents. In my case it begins with "LRW...". It is not the BLE beacon name you get when determining the BLE MAC address.**
 
-**Alternative**
+**Alternative: find the car from its VIN (new)**
+
+The BLE name of the car is derived from its VIN, so the board can find the MAC address by itself. This is optional and new, so please report how it works for you. If the car isn't found, use the recommended path above.
+
+1. Uncomment the `- packages/find-car.yml` line in your yaml (see [`tesla-ble.example.yml`](./tesla-ble.example.yml)).
+1. Remove `ble_mac_address` from your substitutions. If you leave it, it is still the one used, and a warning is shown in the logs if it isn't the address of the car with your VIN.
+1. Build and flash the board and put it near the car. If the car isn't found, wake it up (eg open the Tesla app and run any command). When it is found, this is shown in the logs:
+    ```log
+    [I][tesla_ble_listener]: Found Tesla vehicle | Name: S1a87a5a75f3df858C | MAC: A0:B1:C2:D3:E4:F5
+    ```
+
+The address is saved, so it is also known after a reboot. With this package, `BLE Status` also stays on while the board is connected to the car.
+
+**Alternative: BLE scanner**
 
 Build the scanner in the [`ble-scanner.yml`](./ble-scanner.yml) file. Once built, it will start scanning and print out the MAC address of any Tesla vehicles found in the logs. Building does take some time.
 
