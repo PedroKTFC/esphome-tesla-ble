@@ -232,7 +232,7 @@ The BLE name of the car is derived from its VIN, so the board can find the MAC a
     [I][tesla_ble_listener]: Found Tesla vehicle | Name: S1a87a5a75f3df858C | MAC: A0:B1:C2:D3:E4:F5
     ```
 
-The address is saved, so it is also known after a reboot. With this package, `BLE Status` also stays on while the board is connected to the car.
+The address is saved, so it is also known after a reboot. The first time the car is found, the board reboots itself after 30 seconds, so the BLE client starts with the address from the beginning instead of being given it while already running. With this package, `BLE Status` also stays on while the board is connected to the car.
 
 **Alternative: BLE scanner**
 

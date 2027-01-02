@@ -50,6 +50,8 @@ namespace esphome
       ble_client::BLEClient *client_{nullptr};
       ESPPreferenceObject address_pref_;
       bool use_found_address_{false}; // The client has no address in its configuration
+      bool address_was_saved_{false}; // A saved address was loaded at boot
+      bool reboot_scheduled_{false};  // Reboot once after the first discovery
 #endif
     };
 

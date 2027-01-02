@@ -1,4 +1,5 @@
 #include "tesla_ble_listener.h"
+#include "esphome/core/application.h"
 #include "esphome/core/helpers.h"
 #include "esphome/core/log.h"
 #include <psa/crypto.h>
@@ -74,6 +75,7 @@ namespace esphome
       if (this->address_pref_.load(&saved_address) && saved_address != 0)
       {
         this->address_ = saved_address;
+        this->address_was_saved_ = true;
         this->client_->set_address(saved_address);
       }
 #endif
@@ -100,11 +102,23 @@ namespace esphome
       auto state = this->client_->state();
       if (state != esp32_ble_tracker::ClientState::IDLE && state != esp32_ble_tracker::ClientState::INIT)
         return; // Not while it is being used, try again with the next advertisement
+      bool first_discovery = !this->address_was_saved_ && this->address_ == 0;
       this->client_->set_address(address);
-      if (!this->address_pref_.save(&address))
+      bool saved = this->address_pref_.save(&address);
+      if (!saved)
         ESP_LOGW(TAG, "Failed to save the MAC address, the car will be looked for again after a reboot");
       this->address_ = address;
       ESP_LOGI(TAG, "Found Tesla vehicle | Name: %s | MAC: %s", this->vin_ad_name_.c_str(), address_to_str(address, mac));
+      // Giving the client its address while it is already running can leave it
+      // half working (sensors update, controls do not) until a reboot, so do
+      // that reboot ourselves once, right after the first discovery. Only when
+      // the address was saved, otherwise every boot would reboot again.
+      if (first_discovery && saved && !this->reboot_scheduled_)
+      {
+        this->reboot_scheduled_ = true;
+        ESP_LOGW(TAG, "First time this car was found, rebooting in 30s so the BLE client starts with its address");
+        this->set_timeout("tesla_ble_listener_first_discovery_reboot", 30000, []() { App.safe_reboot(); });
+      }
     }
 #endif
 
